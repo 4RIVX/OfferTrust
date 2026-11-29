@@ -42,6 +42,7 @@ import type {
   UserRole,
 } from '../src/shared/types.ts';
 import { computeAnalyticsOverview, computeCompensationAnalytics } from './analytics.ts';
+import { buildGuidance, type AssistantGuidanceData } from './assistant.ts';
 import { loadServerConfig, validateServerConfig, type ServerConfig } from './config.ts';
 import { analyzeOfferWithGemini, extractPdfText, redactPiiForAi } from './geminiExtractor.ts';
 import {
@@ -2507,99 +2508,16 @@ export function createApp(options: CreateAppOptions = {}) {
         const profile = ctx.profile!;
         const advisoryNotice =
           'Advisory guidance only. OfferTrust Assistant never auto-approves offers, exposes unconsented compensation, or issues blacklist decisions.';
-
-        interface GuidanceItem {
-          title: string;
-          detail: string;
-          priority: 'high' | 'medium' | 'info';
-          actionLabel?: string;
-          actionTo?: string;
-        }
-
-        const items: GuidanceItem[] = [];
-        let summary = '';
-        const currentTime = Date.now();
-        const stalePendingBefore = currentTime - 7 * 24 * 60 * 60 * 1000;
-        const expiringSoonAt = currentTime + 48 * 60 * 60 * 1000;
+        const data: AssistantGuidanceData = {};
+        const now = Date.now();
 
         if (profile.role === 'CANDIDATE') {
           const [offers, consents] = await Promise.all([
             repo.listOffers({ candidateUid: profile.uid }),
             repo.listConsentRequests({ candidateUid: profile.uid }),
           ]);
-          const pendingOffers = offers.filter(
-            (o) => o.verificationStatus === 'PENDING' || o.verificationStatus === 'UNDER_REVIEW',
-          );
-          const verifiedOffers = offers.filter((o) => o.verificationStatus === 'VERIFIED');
-          const flaggedDuplicates = offers.filter((o) => o.duplicateFlag);
-          const pendingConsents = consents.filter((c) => c.status === 'PENDING');
-          const stalePendingOffers = pendingOffers.filter(
-            (offer) => Date.parse(offer.createdAt) < stalePendingBefore,
-          );
-          const expiringConsents = consents.filter(
-            (consent) =>
-              isConsentActive(consent) && Date.parse(consent.expiresAt) <= expiringSoonAt,
-          );
-
-          summary = `You have ${offers.length} offer(s): ${verifiedOffers.length} verified, ${pendingOffers.length} awaiting verification, and ${pendingConsents.length} pending compensation consent request(s).`;
-
-          if (offers.length === 0) {
-            items.push({
-              title: 'Upload your first offer letter',
-              detail:
-                'Submit a PDF offer letter to generate a SHA-256 fingerprint, run duplicate checks, and start 5-stage verification.',
-              priority: 'high',
-              actionLabel: 'Upload Offer',
-              actionTo: '/offers/upload',
-            });
-          }
-          if (pendingConsents.length > 0) {
-            items.push({
-              title: `${pendingConsents.length} compensation access request(s) pending`,
-              detail:
-                'External HR teams cannot view your compensation until you explicitly approve time-limited consent. You can revoke access at any time.',
-              priority: 'high',
-              actionLabel: 'Review Consent',
-              actionTo: '/consent',
-            });
-          }
-          if (flaggedDuplicates.length > 0) {
-            items.push({
-              title: 'Duplicate document fingerprint detected',
-              detail: `${flaggedDuplicates.length} offer(s) matched an existing SHA-256 hash. Ensure you have not submitted the same letter twice.`,
-              priority: 'medium',
-              actionLabel: 'View Offers',
-              actionTo: '/dashboard/candidate',
-            });
-          }
-          if (pendingOffers.length > 0) {
-            items.push({
-              title: 'Verification in progress',
-              detail: `${pendingOffers.length} offer(s) are awaiting issuing-company HR verification. You can track lifecycle status separately.`,
-              priority: 'info',
-              actionLabel: 'Track Progress',
-              actionTo: '/dashboard/candidate',
-            });
-          }
-          if (stalePendingOffers.length > 0) {
-            items.push({
-              title: `${stalePendingOffers.length} offer(s) awaiting verification for over 7 days`,
-              detail: 'These pending offers may need follow-up with the issuing organization.',
-              priority: 'high',
-              actionLabel: 'Review Offers',
-              actionTo: '/dashboard/candidate',
-            });
-          }
-          if (expiringConsents.length > 0) {
-            items.push({
-              title: `${expiringConsents.length} compensation consent(s) expiring soon`,
-              detail:
-                'Review active compensation access grants that expire within the next 48 hours.',
-              priority: 'medium',
-              actionLabel: 'Manage Consent',
-              actionTo: '/consent',
-            });
-          }
+          data.offers = offers;
+          data.consents = consents;
         } else if (profile.role === 'HR') {
           const [membership, consents] = await Promise.all([
             isVerifiedActiveOrgMember(repo, profile),
@@ -2608,182 +2526,45 @@ export function createApp(options: CreateAppOptions = {}) {
               requestingHrUid: profile.uid,
             }),
           ]);
-          const activeConsents = consents.filter((c) => isConsentActive(c));
-          const pendingConsents = consents.filter((c) => c.status === 'PENDING');
-          const orgOffers =
+          const offers =
             membership.verified && profile.organizationId
               ? await repo.listOffers({ organizationId: profile.organizationId })
               : [];
-          const awaitingVerification = orgOffers.filter(
-            (o) => o.verificationStatus === 'PENDING' || o.verificationStatus === 'UNDER_REVIEW',
-          );
-          const stalePendingOffers = awaitingVerification.filter(
-            (offer) => Date.parse(offer.createdAt) < stalePendingBefore,
-          );
-          const expiringConsents = activeConsents.filter(
-            (consent) => Date.parse(consent.expiresAt) <= expiringSoonAt,
-          );
-
-          if (!membership.verified) {
-            summary =
-              'Your organization membership is pending verification. Cross-company compensation and official issuance are restricted until verified.';
-            items.push({
-              title: 'Organization verification required',
-              detail:
-                'Ask your Company Admin or Platform Admin to verify your organization and activate your HR permissions.',
-              priority: 'high',
-              actionLabel: 'HR Workspace',
-              actionTo: '/dashboard/hr',
-            });
-          } else {
-            summary = `Verified HR for ${membership.org?.name || 'your organization'}: ${awaitingVerification.length} org offer(s) awaiting verification, ${activeConsents.length} active candidate consent(s).`;
-            if (awaitingVerification.length > 0) {
-              items.push({
-                title: `${awaitingVerification.length} organization offer(s) awaiting review`,
-                detail:
-                  'Verify or reject offers issued under your organization after checking candidate details and SHA-256 document integrity.',
-                priority: 'high',
-                actionLabel: 'Review Offers',
-                actionTo: '/dashboard/hr',
-              });
-            }
-            items.push({
-              title: 'Consent-gated compensation policy',
-              detail: `You have ${activeConsents.length} active and ${pendingConsents.length} pending consent request(s). Cross-company compensation remains redacted without active candidate approval.`,
-              priority: 'info',
-              actionLabel: 'Manage Consent',
-              actionTo: '/consent',
-            });
-            if (stalePendingOffers.length > 0) {
-              items.push({
-                title: `${stalePendingOffers.length} offer(s) awaiting review for over 7 days`,
-                detail: 'Prioritize older pending verification work to prevent avoidable delays.',
-                priority: 'high',
-                actionLabel: 'Review Offers',
-                actionTo: '/dashboard/hr',
-              });
-            }
-            if (expiringConsents.length > 0) {
-              items.push({
-                title: `${expiringConsents.length} consent(s) expiring soon`,
-                detail:
-                  'Compensation access ends automatically when these candidate-approved grants expire.',
-                priority: 'medium',
-                actionLabel: 'Manage Consent',
-                actionTo: '/consent',
-              });
-            }
-          }
+          data.organizationMembership = {
+            verified: membership.verified,
+            organizationName: membership.org?.name,
+          };
+          data.consents = consents;
+          data.offers = offers;
         } else if (profile.role === 'COMPANY_ADMIN') {
           const membership = await isVerifiedActiveOrgMember(repo, profile);
-          const orgOffers =
+          const offers =
             membership.verified && profile.organizationId
               ? await repo.listOffers({ organizationId: profile.organizationId })
               : [];
-          const awaitingVerification = orgOffers.filter(
-            (o) => o.verificationStatus === 'PENDING' || o.verificationStatus === 'UNDER_REVIEW',
-          );
-
-          if (!membership.verified) {
-            summary =
-              'Your company verification is pending. Complete organization verification to authorize HR staff and verify offers.';
-            items.push({
-              title: 'Complete organization verification',
-              detail:
-                'Submit your corporate domain and registration details for Platform Admin review.',
-              priority: 'high',
-              actionLabel: 'Org Verification',
-              actionTo: '/organization/verification',
-            });
-          } else {
-            summary = `${membership.org?.name || 'Organization'} is verified: ${orgOffers.length} total offer(s), ${awaitingVerification.length} awaiting verification.`;
-            if (awaitingVerification.length > 0) {
-              items.push({
-                title: `${awaitingVerification.length} offer(s) awaiting verification`,
-                detail: 'Review pending candidate-submitted offers claiming your organization.',
-                priority: 'high',
-                actionLabel: 'Company Workspace',
-                actionTo: '/dashboard/company',
-              });
-            }
-            items.push({
-              title: 'Manage authorized HR staff',
-              detail:
-                'Audit active HR permissions (canVerifyOffers / canIssueOffers) in your organization workspace.',
-              priority: 'info',
-              actionLabel: 'Manage Team',
-              actionTo: '/dashboard/company',
-            });
-          }
+          data.organizationMembership = {
+            verified: membership.verified,
+            organizationName: membership.org?.name,
+          };
+          data.offers = offers;
         } else if (profile.role === 'PLACEMENT_COORDINATOR') {
-          const inputs = await getCachedAnalyticsInputs(repo);
-          const overview = computeAnalyticsOverview(inputs);
-          summary = `Cohort overview: ${overview.totalVerifiedOffers} verified of ${overview.totalSubmittedOffers} submitted offers across ${overview.verifiedCompanies} verified companies.`;
-          items.push({
-            title: 'Privacy-preserving cohort analytics',
-            detail:
-              'Individual candidate identities and small cohorts (n < 3) are automatically suppressed to protect compensation privacy.',
-            priority: 'info',
-            actionLabel: 'View Analytics',
-            actionTo: '/analytics',
-          });
-          if (overview.pendingVerification > 0) {
-            items.push({
-              title: `${overview.pendingVerification} offer(s) pending verification`,
-              detail: 'Monitor overall verification turnaround times on your Placement Overview.',
-              priority: 'medium',
-              actionLabel: 'Placement Overview',
-              actionTo: '/dashboard/coordinator',
-            });
-          }
+          data.analyticsInputs = await getCachedAnalyticsInputs(repo);
         } else if (profile.role === 'PLATFORM_ADMIN') {
           const [stats, bundle] = await Promise.all([
             repo.getAdminOverviewStats(),
             repo.listInvestigationsBundle(),
           ]);
-          const unverifiedEvidence = bundle.evidenceRecords.filter((e) => !e.verifiedByAdmin);
-          summary = `Governance queue: ${stats.openFraudReports} open fraud report(s), ${unverifiedEvidence.length} unverified evidence item(s), ${stats.pendingOrgVerifications} pending org(s), ${stats.pendingAppeals} pending appeal(s).`;
-
-          if (unverifiedEvidence.length > 0) {
-            items.push({
-              title: `${unverifiedEvidence.length} evidence item(s) require independent verification`,
-              detail:
-                'Blacklist decisions require independently verified evidence with a SHA-256 attachment or forensic log. Self-verification is blocked.',
-              priority: 'high',
-              actionLabel: 'Investigations',
-              actionTo: '/investigations',
-            });
-          }
-          if (stats.pendingOrgVerifications > 0) {
-            items.push({
-              title: `${stats.pendingOrgVerifications} organization(s) awaiting verification`,
-              detail:
-                'Verify corporate domain and registration details before granting HR issuance privileges.',
-              priority: 'high',
-              actionLabel: 'Verify Orgs',
-              actionTo: '/organization/verification',
-            });
-          }
-          if (stats.pendingAppeals > 0) {
-            items.push({
-              title: `${stats.pendingAppeals} appeal(s) awaiting adjudication`,
-              detail:
-                'Review appellant statements and supporting evidence before upholding or denying.',
-              priority: 'medium',
-              actionLabel: 'Review Appeals',
-              actionTo: '/appeals',
-            });
-          }
+          data.adminStats = stats;
+          data.evidenceRecords = bundle.evidenceRecords;
         }
 
-        const priorityRank = { high: 0, medium: 1, info: 2 };
-        items.sort((a, b) => priorityRank[a.priority] - priorityRank[b.priority]);
+        const guidance = buildGuidance(profile, data, now);
 
         res.json({
           role: profile.role,
-          summary,
+          summary: guidance.summary,
           advisoryNotice,
-          items,
+          items: guidance.items,
         });
       } catch (err) {
         next(err);
