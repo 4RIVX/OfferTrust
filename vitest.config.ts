@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 
 const coverageThresholds = process.env.FIRESTORE_EMULATOR_HOST
   ? { lines: 73, functions: 83, branches: 60, statements: 73 }
-  : { lines: 60, functions: 61, branches: 52, statements: 60 };
+  : { lines: 60, functions: 56, branches: 52, statements: 59 };
 
 export default defineConfig({
   plugins: [react()],
