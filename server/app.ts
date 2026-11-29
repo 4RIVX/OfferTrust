@@ -10,6 +10,7 @@ import { createAuthRouter } from './routes/auth.ts';
 import { createAnalyticsRouter } from './routes/analytics.ts';
 import { createAppealsRouter } from './routes/appeals.ts';
 import { createAssistantRouter } from './routes/assistant.ts';
+import { createAuditLogsRouter } from './routes/auditLogs.ts';
 import { createBlacklistRouter } from './routes/blacklist.ts';
 import { createConsentRouter } from './routes/consent.ts';
 import { createDocumentsRouter } from './routes/documents.ts';
@@ -94,8 +95,7 @@ export function createApp(options: CreateAppOptions = {}) {
     generateSafeId,
     sanitizeText,
   });
-  const { repoFor, parsePagination } = helpers;
-
+  const { repoFor } = helpers;
   app.set('trust proxy', 1);
   app.use(compression());
 
@@ -265,22 +265,7 @@ export function createApp(options: CreateAppOptions = {}) {
 
   app.use(createNotificationsRouter(routeDependencies));
 
-  // Audit Logs (Admin sees all; ordinary users see only their own)
-  app.get(
-    '/api/audit-logs/me',
-    authenticate,
-    requireProfile,
-    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-      try {
-        const ctx = req.authContext!;
-        const repo = repoFor(ctx);
-        const auditLogs = await repo.listAuditLogs({ actorUid: ctx.uid, limit: 100 });
-        res.json({ auditLogs });
-      } catch (err) {
-        next(err);
-      }
-    },
-  );
+  app.use(createAuditLogsRouter(routeDependencies));
 
   app.get(
     '/api/admin/overview',
@@ -292,31 +277,6 @@ export function createApp(options: CreateAppOptions = {}) {
         const repo = repoFor(req.authContext!);
         const stats = await repo.getAdminOverviewStats();
         res.json({ stats });
-      } catch (err) {
-        next(err);
-      }
-    },
-  );
-
-  app.get(
-    '/api/admin/audit-logs',
-    authenticate,
-    requireProfile,
-    requireRole('PLATFORM_ADMIN'),
-    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-      try {
-        const repo = repoFor(req.authContext!);
-        const { page, limit, offset } = parsePagination(req.query, 50, 100);
-        const [auditLogs, total] = await Promise.all([
-          repo.listAuditLogs({ limit, offset }),
-          repo.countAuditLogs({}),
-        ]);
-        res.json({
-          auditLogs,
-          total,
-          page,
-          limit,
-        });
       } catch (err) {
         next(err);
       }
