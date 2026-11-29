@@ -5,7 +5,7 @@
 - **Authentication**: Firebase Authentication (Google Sign-In) issues short-lived ID tokens verified on the server via `firebase-admin/auth` (`verifyIdToken`, optionally checking token revocation via `FIREBASE_CHECK_REVOKED_TOKENS=true`).
 - **Verified Email Requirement**: Unverified email accounts (`email_verified !== true`) are blocked across protected onboarding, session, and business endpoints (`403 EMAIL_NOT_VERIFIED`).
 - **Bootstrap Admin Governance**: Platform administrators are provisioned from `BOOTSTRAP_ADMIN_EMAILS` only when `email_verified === true` and audited (`BOOTSTRAP_ADMIN_PROVISIONED`). Zero admin emails are hardcoded in source code or `firestore.rules`.
-- **Isolated Demo Mode**: Demo accounts (`isDemo: true`) operate in a segregated `InMemoryRepository` sandbox authenticated via HMAC-SHA256 tokens signed with `SESSION_SIGNING_SECRET` (minimum 32 characters enforced in production). Setting `ENABLE_DEMO_MODE=false` disables demo routes and rejects `demo.*` bearer tokens completely.
+- **Isolated Demo Mode**: Demo accounts (`isDemo: true`) operate in a segregated `InMemoryRepository` sandbox authenticated via HMAC-SHA256 tokens signed with `SESSION_SIGNING_SECRET` (minimum 32 characters enforced in production). Production deployments must set `ENABLE_DEMO_MODE=false`; this disables demo routes and rejects `demo.*` bearer tokens completely.
 - **No Client-Trusted Roles**: Every protected route derives `req.authContext` from the verified token and authoritative Firestore user document.
 
 ## 2. Authoritative Firestore Persistence & Fail-Closed Configuration
@@ -34,7 +34,7 @@
 ## 6. Firebase Web API Key
 
 - The Firebase Web API key is a public client identifier, not an authorization secret. Configure it with `VITE_FIREBASE_API_KEY` rather than committing it to source control.
-- Restrict the key in Google Cloud Console to the production application’s HTTP referrers and only the Firebase APIs the client needs. Keep Firebase Authentication and Firestore authorization controls enabled; referrer restrictions are defense in depth, not access control.
+- The Firebase Web API key must be restricted in Google Cloud Console by the production application’s HTTP referrers and limited to the Firebase APIs the client needs. Keep Firebase Authentication and Firestore authorization controls enabled; referrer restrictions are defense in depth, not access control.
 
 ## 7. Firestore Rules Invariants
 
