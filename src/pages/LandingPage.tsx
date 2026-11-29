@@ -227,7 +227,7 @@ export function LandingPage() {
               <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-100 aspect-[4/3]">
                 <img
                   src={vaultImage}
-                  alt="Cryptographic document compliance inspection"
+                  alt="Recruitment offer document undergoing integrity verification in a secure vault"
                   referrerPolicy="no-referrer"
                   width={1200}
                   height={896}
