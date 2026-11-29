@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
+import { onAuthStateChanged, type User as FirebaseUser } from '@firebase/auth';
 import { apiFetch, registerTokenGetter } from '../lib/api';
 import { auth, signInWithGoogle, signOutFirebase } from '../lib/firebase';
 import type { UserProfile, UserRole } from '../shared/types';
