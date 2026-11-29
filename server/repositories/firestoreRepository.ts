@@ -39,7 +39,10 @@ import {
   listNotifications as listNotificationsInFirestore,
   markNotificationRead as markNotificationReadInFirestore,
 } from './firestore/notifications.ts';
-import { getAnalyticsInputs as getAnalyticsInputsFromFirestore } from './firestore/analytics.ts';
+import {
+  getAdminOverviewStats as getAdminOverviewStatsFromFirestore,
+  getAnalyticsInputs as getAnalyticsInputsFromFirestore,
+} from './firestore/analytics.ts';
 import {
   createConsentRequest as createConsentRequestInFirestore,
   getConsentRequestById as getConsentRequestByIdFromFirestore,
@@ -541,41 +544,6 @@ export class FirestoreRepository implements OfferTrustRepository {
   }
 
   async getAdminOverviewStats() {
-    try {
-      const [userSnap, orgSnap, offerSnap, repSnap, blSnap, appSnap] = await Promise.all([
-        this.col('users').get(),
-        this.col('organizations').get(),
-        this.col('offers').get(),
-        this.col('fraudReports').get(),
-        this.col('blacklistRecords').get(),
-        this.col('appeals').get(),
-      ]);
-
-      const users = userSnap.docs.filter((d) => !isDemoMarked(d.data()));
-      const orgs = orgSnap.docs
-        .map((d) => d.data() as Organization)
-        .filter((x) => !isDemoMarked(x));
-      const offers = offerSnap.docs.filter((d) => !isDemoMarked(d.data()));
-      const reports = repSnap.docs
-        .map((d) => d.data() as FraudReport)
-        .filter((x) => !isDemoMarked(x));
-      const blacklist = blSnap.docs
-        .map((d) => d.data() as BlacklistRecord)
-        .filter((x) => !isDemoMarked(x));
-      const appeals = appSnap.docs.map((d) => d.data() as Appeal).filter((x) => !isDemoMarked(x));
-
-      return {
-        totalUsers: users.length,
-        pendingOrgVerifications: orgs.filter((o) => o.verificationStatus !== 'VERIFIED').length,
-        totalOffers: offers.length,
-        openFraudReports: reports.filter((r) => r.status !== 'RESOLVED').length,
-        activeBlacklistRecords: blacklist.filter((b) => b.status === 'CONFIRMED').length,
-        pendingAppeals: appeals.filter(
-          (a) => a.status === 'SUBMITTED' || a.status === 'UNDER_REVIEW',
-        ).length,
-      };
-    } catch (err) {
-      mapFirestoreError(err, 'getAdminOverviewStats');
-    }
+    return getAdminOverviewStatsFromFirestore(this.context);
   }
 }
