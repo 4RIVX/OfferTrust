@@ -21,11 +21,7 @@ import type {
   VerificationRequest,
 } from '../../src/shared/types.ts';
 import type { ConsentRequestListFilter, OfferCountFilter, OfferListFilter } from './types.ts';
-import {
-  type DatabaseHealthReport,
-  type OfferTrustRepository,
-  RepositoryHttpError,
-} from './types.ts';
+import type { DatabaseHealthReport, OfferTrustRepository } from './types.ts';
 import {
   createFirestoreRepositoryContext,
   isDemoMarked,
@@ -84,6 +80,13 @@ import {
   listInvestigationsBundle as listInvestigationsBundleFromFirestore,
   updateFraudReportAndInvestigation as updateFraudReportAndInvestigationInFirestore,
 } from './firestore/investigations.ts';
+import {
+  createAppeal as createAppealInFirestore,
+  createBlacklistDecision as createBlacklistDecisionInFirestore,
+  listAppeals as listAppealsFromFirestore,
+  listBlacklistRecords as listBlacklistRecordsFromFirestore,
+  resolveAppeal as resolveAppealInFirestore,
+} from './firestore/blacklistAppeals.ts';
 
 export function getOrInitFirebaseAdminApp(projectId: string): App {
   if (getApps().length > 0) {
@@ -471,72 +474,18 @@ export class FirestoreRepository implements OfferTrustRepository {
   }
 
   async listBlacklistRecords(): Promise<BlacklistRecord[]> {
-    try {
-      const snap = await this.col('blacklistRecords').get();
-      return snap.docs
-        .map((d) => d.data() as BlacklistRecord)
-        .filter((b) => !isDemoMarked(b))
-        .map(isProductionRecord)
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    } catch (err) {
-      mapFirestoreError(err, 'listBlacklistRecords');
-    }
+    return listBlacklistRecordsFromFirestore(this.context);
   }
 
   async createBlacklistDecision(params: {
     record: BlacklistRecord;
     audit: AuditLog;
   }): Promise<BlacklistRecord> {
-    try {
-      return await this.db.runTransaction(async (tx) => {
-        const invSnap = await tx.get(this.col('investigations').doc(params.record.investigationId));
-        const evSnap = await tx.get(
-          this.col('evidenceRecords').doc(params.record.evidenceRecordId),
-        );
-
-        const invValid = invSnap.exists && !isDemoMarked(invSnap.data());
-        const ev =
-          evSnap.exists && !isDemoMarked(evSnap.data()) ? (evSnap.data() as EvidenceRecord) : null;
-
-        if (
-          !invValid ||
-          !ev ||
-          ev.investigationId !== params.record.investigationId ||
-          !ev.verifiedByAdmin
-        ) {
-          throw new RepositoryHttpError(
-            400,
-            'VERIFIED_EVIDENCE_REQUIRED',
-            'Blacklist decisions require an active investigation and verified supporting evidence.',
-          );
-        }
-
-        const saved: BlacklistRecord = { ...params.record, isDemo: false };
-        tx.set(this.col('blacklistRecords').doc(saved.id), stripUndefined(saved));
-        tx.set(
-          this.col('auditLogs').doc(params.audit.id),
-          stripUndefined({ ...params.audit, isDemo: false }),
-        );
-        return saved;
-      });
-    } catch (err) {
-      mapFirestoreError(err, 'createBlacklistDecision');
-    }
+    return createBlacklistDecisionInFirestore(this.context, params);
   }
 
   async listAppeals(appellantUid?: string): Promise<Appeal[]> {
-    try {
-      const snap = appellantUid
-        ? await this.col('appeals').where('appellantUid', '==', appellantUid).get()
-        : await this.col('appeals').get();
-      return snap.docs
-        .map((d) => d.data() as Appeal)
-        .filter((a) => !isDemoMarked(a))
-        .map(isProductionRecord)
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    } catch (err) {
-      mapFirestoreError(err, 'listAppeals');
-    }
+    return listAppealsFromFirestore(this.context, appellantUid);
   }
 
   async createAppeal(params: {
@@ -547,89 +496,7 @@ export class FirestoreRepository implements OfferTrustRepository {
     isVerifiedOrgMember: boolean;
     audit: AuditLog;
   }): Promise<Appeal> {
-    try {
-      return await this.db.runTransaction(async (tx) => {
-        const now = new Date().toISOString();
-        let targetBlacklistRef: FirebaseFirestore.DocumentReference | null = null;
-
-        if (params.appeal.targetType === 'BLACKLIST') {
-          const blRef = this.col('blacklistRecords').doc(params.appeal.targetRecordId);
-          const blSnap = await tx.get(blRef);
-          if (!blSnap.exists || isDemoMarked(blSnap.data())) {
-            throw new RepositoryHttpError(
-              404,
-              'NOT_FOUND',
-              'Referenced blacklist record not found.',
-            );
-          }
-          const bl = isProductionRecord(blSnap.data() as BlacklistRecord);
-          let orgMembers: OrganizationMember[] = [];
-          if (params.actorRole === 'COMPANY_ADMIN' && params.actorOrgId) {
-            const membersSnap = await tx.get(
-              this.col('organizationMembers').where('organizationId', '==', params.actorOrgId),
-            );
-            orgMembers = membersSnap.docs
-              .map((d) => d.data() as OrganizationMember)
-              .filter((m) => !isDemoMarked(m));
-          }
-
-          const isSubjectUser = bl.targetEntityId === params.actorUid;
-          const isSubjectCompanyAdmin =
-            params.actorRole === 'COMPANY_ADMIN' &&
-            params.isVerifiedOrgMember &&
-            Boolean(params.actorOrgId) &&
-            ((bl.entityType === 'COMPANY' && bl.targetEntityId === params.actorOrgId) ||
-              (bl.entityType === 'HR' && orgMembers.some((m) => m.userUid === bl.targetEntityId)));
-
-          if (!isSubjectUser && !isSubjectCompanyAdmin && params.actorRole !== 'PLATFORM_ADMIN') {
-            throw new RepositoryHttpError(
-              403,
-              'FORBIDDEN',
-              'You are not authorized to file an appeal against this enforcement record.',
-            );
-          }
-          targetBlacklistRef = blRef;
-        } else {
-          const offerSnap = await tx.get(this.col('offers').doc(params.appeal.targetRecordId));
-          if (!offerSnap.exists || isDemoMarked(offerSnap.data())) {
-            throw new RepositoryHttpError(404, 'NOT_FOUND', 'Referenced offer record not found.');
-          }
-          const offer = isProductionRecord(offerSnap.data() as Offer);
-          if (offer.verificationStatus !== 'REJECTED') {
-            throw new RepositoryHttpError(
-              400,
-              'INVALID_STATE',
-              'Offer rejection appeals can only be submitted for rejected offers.',
-            );
-          }
-          const isOwnerOrOrg =
-            offer.candidateUid === params.actorUid ||
-            (params.isVerifiedOrgMember &&
-              Boolean(params.actorOrgId) &&
-              offer.organizationId === params.actorOrgId);
-          if (!isOwnerOrOrg && params.actorRole !== 'PLATFORM_ADMIN') {
-            throw new RepositoryHttpError(
-              403,
-              'FORBIDDEN',
-              'You are not authorized to appeal this offer verification decision.',
-            );
-          }
-        }
-
-        const savedAppeal: Appeal = { ...params.appeal, isDemo: false };
-        tx.set(this.col('appeals').doc(savedAppeal.id), stripUndefined(savedAppeal));
-        if (targetBlacklistRef) {
-          tx.update(targetBlacklistRef, { status: 'APPEALED', updatedAt: now });
-        }
-        tx.set(
-          this.col('auditLogs').doc(params.audit.id),
-          stripUndefined({ ...params.audit, isDemo: false }),
-        );
-        return savedAppeal;
-      });
-    } catch (err) {
-      mapFirestoreError(err, 'createAppeal');
-    }
+    return createAppealInFirestore(this.context, params);
   }
 
   async resolveAppeal(params: {
@@ -638,40 +505,7 @@ export class FirestoreRepository implements OfferTrustRepository {
     resolutionNote: string;
     audit: AuditLog;
   }): Promise<Appeal | null> {
-    try {
-      return await this.db.runTransaction(async (tx) => {
-        const appealRef = this.col('appeals').doc(params.appealId);
-        const appealSnap = await tx.get(appealRef);
-        if (!appealSnap.exists || isDemoMarked(appealSnap.data())) return null;
-
-        const appeal = isProductionRecord(appealSnap.data() as Appeal);
-        let blSnap: FirebaseFirestore.DocumentSnapshot | null = null;
-        if (appeal.targetType === 'BLACKLIST' && params.status === 'UPHELD') {
-          blSnap = await tx.get(this.col('blacklistRecords').doc(appeal.targetRecordId));
-        }
-
-        const now = new Date().toISOString();
-        const updatedAppeal: Appeal = {
-          ...appeal,
-          status: params.status,
-          resolutionNote: params.resolutionNote,
-          updatedAt: now,
-        };
-        tx.set(appealRef, stripUndefined(updatedAppeal));
-
-        if (blSnap && blSnap.exists && !isDemoMarked(blSnap.data())) {
-          tx.update(blSnap.ref, { status: 'OVERTURNED', updatedAt: now });
-        }
-
-        tx.set(
-          this.col('auditLogs').doc(params.audit.id),
-          stripUndefined({ ...params.audit, isDemo: false }),
-        );
-        return updatedAppeal;
-      });
-    } catch (err) {
-      mapFirestoreError(err, 'resolveAppeal');
-    }
+    return resolveAppealInFirestore(this.context, params);
   }
 
   async listNotifications(recipientUid: string): Promise<NotificationItem[]> {
