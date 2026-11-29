@@ -3,18 +3,24 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "engines": {
+    "node": ">=20.18.0"
+  },
   "scripts": {
     "dev": "tsx server.ts",
-    "start": "node server.ts",
-    "build": "vite build",
+    "start": "node server.js",
+    "build": "vite build && esbuild server.ts --bundle --platform=node --format=esm --packages=external --outfile=server.js",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "test": "vitest run",
-    "test:rules": "eslint firestore.rules"
+    "test:rules": "eslint firestore.rules",
+    "test:emulator": "firebase emulators:exec --only firestore --project data-blend-vc62s \"vitest run tests/firestore-emulator.test.ts\""
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "@google-cloud/storage": "^9.0.0",
     "@google/genai": "^3.6.1",
     "@hookform/resolvers": "^7.0.9",
     "@tailwindcss/vite": "^4.3.3",

@@ -3,11 +3,10 @@ import { Bell, Check } from 'lucide-react';
 import { AppShell } from '../components/AppShell';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch } from '../lib/api';
-import { updateFirestoreFields } from '../lib/firestoreSync';
 import type { NotificationItem } from '../shared/types';
 
 export function NotificationsPage() {
-  const { profile, isDemo } = useAuth();
+  const { profile } = useAuth();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -33,9 +32,6 @@ export function NotificationsPage() {
     setError(null);
     try {
       await apiFetch(`/api/notifications/${id}/read`, { method: 'PATCH' });
-      if (!isDemo) {
-        await updateFirestoreFields('notifications', id, { read: true });
-      }
       await loadNotifications();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to mark notification as read.');

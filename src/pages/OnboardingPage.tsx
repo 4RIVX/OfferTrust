@@ -6,13 +6,8 @@ import { z } from 'zod';
 import { ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch } from '../lib/api';
-import {
-  syncOrganizationToFirestore,
-  syncOrgMemberToFirestore,
-  syncUserProfileToFirestore,
-} from '../lib/firestoreSync';
 import { onboardingSchema } from '../shared/schemas';
-import type { Organization, OrganizationMember, UserProfile, UserRole } from '../shared/types';
+import type { UserProfile, UserRole } from '../shared/types';
 
 type OnboardingFormValues = z.infer<typeof onboardingSchema>;
 
@@ -46,19 +41,10 @@ export function OnboardingPage() {
     try {
       const res = await apiFetch<{
         profile: UserProfile;
-        organization?: Organization | null;
-        member?: OrganizationMember | null;
       }>('/api/auth/profile', {
         method: 'POST',
         body: JSON.stringify(values),
       });
-      await syncUserProfileToFirestore(res.profile);
-      if (res.organization) {
-        await syncOrganizationToFirestore(res.organization);
-      }
-      if (res.member) {
-        await syncOrgMemberToFirestore(res.member);
-      }
       await refreshProfile();
 
       const roleHome: Record<UserRole, string> = {

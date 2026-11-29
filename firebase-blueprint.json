@@ -159,6 +159,23 @@
       },
       "required": ["id", "offerId", "candidateUid", "requestingHrUid", "organizationId", "requestedFields", "status", "createdAt", "expiresAt"]
     },
+    "OfferConsentGrant": {
+      "title": "OfferConsentGrant",
+      "description": "Indexed consent grant keyed by offerId_requestingHrUid for security rule enforcement.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "offerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "candidateUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "requestingHrUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "organizationId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED", "REVOKED", "EXPIRED"] },
+        "expiresAtMs": { "type": "number" },
+        "revokedAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "offerId", "candidateUid", "requestingHrUid", "organizationId", "status", "expiresAtMs", "updatedAt"]
+    },
     "FraudReport": {
       "title": "FraudReport",
       "description": "Structured fraud report submitted by a user.",
@@ -304,6 +321,10 @@
     "/consentRequests/{consentId}": {
       "schema": { "$ref": "#/entities/ConsentRequest" },
       "description": "Consent-based compensation sharing records."
+    },
+    "/offerConsentGrants/{grantId}": {
+      "schema": { "$ref": "#/entities/OfferConsentGrant" },
+      "description": "Consent grant lookup records keyed by offerId_requestingHrUid."
     },
     "/fraudReports/{reportId}": {
       "schema": { "$ref": "#/entities/FraudReport" },

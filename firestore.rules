@@ -5,10 +5,6 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    function incoming() {
-      return request.resource.data;
-    }
-
     function existing() {
       return resource.data;
     }
@@ -29,295 +25,47 @@ service cloud.firestore {
       return isVerifiedUser() && request.auth.uid == uid;
     }
 
-    function isBootstrappedAdmin() {
-      return isVerifiedUser() && request.auth.token.email == 'arivumathi224@gmail.com';
-    }
-
     function isPlatformAdmin() {
-      return isBootstrappedAdmin() || (
-        isVerifiedUser() &&
+      return isVerifiedUser() &&
         exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'PLATFORM_ADMIN'
-      );
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'PLATFORM_ADMIN' &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.onboardingState == 'VERIFIED';
     }
 
-    function isValidUserProfile(data) {
-      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'onboardingState', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'onboardingState', 'organizationId', 'phone', 'location', 'headline', 'createdAt', 'updatedAt'])
-        && isValidId(data.uid)
-        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
-        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
-        && data.role in ['CANDIDATE', 'HR', 'COMPANY_ADMIN', 'PLACEMENT_COORDINATOR', 'PLATFORM_ADMIN']
-        && data.onboardingState in ['PROFILE_INCOMPLETE', 'VERIFICATION_PENDING', 'VERIFIED', 'REJECTED', 'SUSPENDED']
-        && (!('organizationId' in data) || (data.organizationId is string && data.organizationId.size() <= 128))
-        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 32))
-        && (!('location' in data) || (data.location is string && data.location.size() <= 120))
-        && (!('headline' in data) || (data.headline is string && data.headline.size() <= 160))
-        && data.createdAt is string && data.createdAt.size() <= 64
-        && data.updatedAt is string && data.updatedAt.size() <= 64;
+    function isActiveOrgMember(orgId) {
+      return isVerifiedUser()
+        && orgId is string
+        && orgId.size() > 0
+        && exists(/databases/$(database)/documents/organizationMembers/$(orgId + '_' + request.auth.uid))
+        && get(/databases/$(database)/documents/organizationMembers/$(orgId + '_' + request.auth.uid)).data.status == 'ACTIVE';
     }
 
-    function isValidOrganization(data) {
-      return data.keys().hasAll(['id', 'name', 'domain', 'verificationStatus', 'adminUid', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['id', 'name', 'domain', 'registrationNumber', 'industry', 'headquarters', 'verificationStatus', 'adminUid', 'verificationDocSummary', 'createdAt', 'updatedAt'])
-        && isValidId(data.id)
-        && data.name is string && data.name.size() >= 2 && data.name.size() <= 160
-        && data.domain is string && data.domain.size() >= 3 && data.domain.size() <= 120
-        && data.verificationStatus in ['PENDING', 'UNDER_REVIEW', 'VERIFIED', 'REJECTED', 'SUSPENDED']
-        && isValidId(data.adminUid)
-        && (!('registrationNumber' in data) || (data.registrationNumber is string && data.registrationNumber.size() <= 80))
-        && (!('industry' in data) || (data.industry is string && data.industry.size() <= 80))
-        && (!('headquarters' in data) || (data.headquarters is string && data.headquarters.size() <= 120))
-        && (!('verificationDocSummary' in data) || (data.verificationDocSummary is string && data.verificationDocSummary.size() <= 500))
-        && data.createdAt is string && data.createdAt.size() <= 64
-        && data.updatedAt is string && data.updatedAt.size() <= 64;
+    function hasActiveConsentGrant(offerId) {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/offerConsentGrants/$(offerId + '_' + request.auth.uid))
+        && get(/databases/$(database)/documents/offerConsentGrants/$(offerId + '_' + request.auth.uid)).data.status == 'APPROVED'
+        && get(/databases/$(database)/documents/offerConsentGrants/$(offerId + '_' + request.auth.uid)).data.expiresAtMs is int
+        && get(/databases/$(database)/documents/offerConsentGrants/$(offerId + '_' + request.auth.uid)).data.expiresAtMs > request.time.toMillis()
+        && (!('revokedAt' in get(/databases/$(database)/documents/offerConsentGrants/$(offerId + '_' + request.auth.uid)).data)
+            || get(/databases/$(database)/documents/offerConsentGrants/$(offerId + '_' + request.auth.uid)).data.revokedAt == null);
     }
 
-    function isValidOrgMember(data) {
-      return data.keys().hasAll(['id', 'organizationId', 'userUid', 'memberRole', 'canVerifyOffers', 'canIssueOffers', 'status', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['id', 'organizationId', 'userUid', 'memberRole', 'canVerifyOffers', 'canIssueOffers', 'status', 'createdAt', 'updatedAt'])
-        && isValidId(data.id)
-        && isValidId(data.organizationId)
-        && isValidId(data.userUid)
-        && data.memberRole in ['HR', 'COMPANY_ADMIN']
-        && data.canVerifyOffers is bool
-        && data.canIssueOffers is bool
-        && data.status in ['PENDING', 'ACTIVE', 'REVOKED']
-        && data.createdAt is string && data.createdAt.size() <= 64
-        && data.updatedAt is string && data.updatedAt.size() <= 64;
-    }
-
-    function isValidOffer(data) {
-      return data.keys().hasAll(['id', 'internalOfferId', 'externalOfferCode', 'candidateUid', 'companyName', 'jobTitle', 'jobLocation', 'annualCtc', 'fixedCompensation', 'variableCompensation', 'offerStatus', 'verificationStatus', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['id', 'internalOfferId', 'externalOfferCode', 'candidateUid', 'candidateName', 'organizationId', 'companyName', 'jobTitle', 'jobLocation', 'experienceLevel', 'annualCtc', 'fixedCompensation', 'variableCompensation', 'currency', 'compensationDiscrepancyWarning', 'joiningDate', 'expiryDate', 'offerStatus', 'verificationStatus', 'rejectionReason', 'documentId', 'documentSha256', 'duplicateFlag', 'similarityFlag', 'issuedByHrUid', 'createdAt', 'updatedAt'])
-        && isValidId(data.id)
-        && isValidId(data.internalOfferId)
-        && data.externalOfferCode is string && data.externalOfferCode.size() >= 2 && data.externalOfferCode.size() <= 64
-        && isValidId(data.candidateUid)
-        && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 160
-        && data.jobTitle is string && data.jobTitle.size() >= 1 && data.jobTitle.size() <= 160
-        && data.jobLocation is string && data.jobLocation.size() >= 1 && data.jobLocation.size() <= 120
-        && data.annualCtc is number && data.annualCtc >= 0
-        && data.fixedCompensation is number && data.fixedCompensation >= 0
-        && data.variableCompensation is number && data.variableCompensation >= 0
-        && data.offerStatus in ['OFFERED', 'ACCEPTED', 'DECLINED', 'WITHDRAWN', 'JOINED']
-        && data.verificationStatus in ['PENDING', 'UNDER_REVIEW', 'VERIFIED', 'REJECTED', 'EXPIRED']
-        && (!('candidateName' in data) || (data.candidateName is string && data.candidateName.size() <= 120))
-        && (!('organizationId' in data) || (data.organizationId is string && data.organizationId.size() <= 128))
-        && (!('experienceLevel' in data) || data.experienceLevel in ['ENTRY', 'MID', 'SENIOR', 'LEAD', 'EXECUTIVE'])
-        && (!('currency' in data) || (data.currency is string && data.currency.size() <= 6))
-        && (!('compensationDiscrepancyWarning' in data) || data.compensationDiscrepancyWarning is bool)
-        && (!('joiningDate' in data) || (data.joiningDate is string && data.joiningDate.size() <= 32))
-        && (!('expiryDate' in data) || (data.expiryDate is string && data.expiryDate.size() <= 32))
-        && (!('rejectionReason' in data) || (data.rejectionReason is string && data.rejectionReason.size() <= 500))
-        && (!('documentId' in data) || (data.documentId is string && data.documentId.size() <= 128))
-        && (!('documentSha256' in data) || (data.documentSha256 is string && data.documentSha256.size() <= 64))
-        && (!('duplicateFlag' in data) || data.duplicateFlag is bool)
-        && (!('similarityFlag' in data) || data.similarityFlag is bool)
-        && (!('issuedByHrUid' in data) || (data.issuedByHrUid is string && data.issuedByHrUid.size() <= 128))
-        && data.createdAt is string && data.createdAt.size() <= 64
-        && data.updatedAt is string && data.updatedAt.size() <= 64;
-    }
-
-    function isValidOfferDocument(data) {
-      return data.keys().hasAll(['id', 'offerId', 'ownerUid', 'originalFileName', 'mimeType', 'sizeBytes', 'sha256', 'storageKey', 'createdAt'])
-        && data.keys().hasOnly(['id', 'offerId', 'ownerUid', 'originalFileName', 'mimeType', 'sizeBytes', 'sha256', 'storageKey', 'extractedSummary', 'duplicateOfDocumentId', 'similarityScore', 'createdAt'])
-        && isValidId(data.id)
-        && isValidId(data.offerId)
-        && isValidId(data.ownerUid)
-        && data.originalFileName is string && data.originalFileName.size() >= 1 && data.originalFileName.size() <= 200
-        && data.mimeType == 'application/pdf'
-        && data.sizeBytes is number && data.sizeBytes > 0 && data.sizeBytes <= 10485760
-        && data.sha256 is string && data.sha256.size() == 64
-        && data.storageKey is string && data.storageKey.size() >= 1 && data.storageKey.size() <= 256
-        && (!('extractedSummary' in data) || (data.extractedSummary is string && data.extractedSummary.size() <= 1500))
-        && (!('duplicateOfDocumentId' in data) || (data.duplicateOfDocumentId is string && data.duplicateOfDocumentId.size() <= 128))
-        && (!('similarityScore' in data) || data.similarityScore is number)
-        && data.createdAt is string && data.createdAt.size() <= 64;
-    }
-
-    function isValidVerificationRequest(data) {
-      return data.keys().hasAll(['id', 'offerId', 'candidateUid', 'status', 'stage', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['id', 'offerId', 'candidateUid', 'organizationId', 'status', 'stage', 'createdAt', 'updatedAt'])
-        && isValidId(data.id)
-        && isValidId(data.offerId)
-        && isValidId(data.candidateUid)
-        && (!('organizationId' in data) || (data.organizationId is string && data.organizationId.size() <= 128))
-        && data.status in ['PENDING', 'UNDER_REVIEW', 'VERIFIED', 'REJECTED', 'EXPIRED']
-        && data.stage in ['FILE_VALIDATION', 'DUPLICATE_CHECK', 'AI_EXTRACTION', 'COMPANY_MATCH', 'FINAL_DECISION']
-        && data.createdAt is string && data.createdAt.size() <= 64
-        && data.updatedAt is string && data.updatedAt.size() <= 64;
-    }
-
-    function isValidVerificationEvent(data) {
-      return data.keys().hasAll(['id', 'offerId', 'reviewerUid', 'previousStatus', 'newStatus', 'reason', 'createdAt'])
-        && data.keys().hasOnly(['id', 'offerId', 'reviewerUid', 'previousStatus', 'newStatus', 'reason', 'createdAt'])
-        && isValidId(data.id)
-        && isValidId(data.offerId)
-        && isValidId(data.reviewerUid)
-        && data.previousStatus is string && data.previousStatus.size() <= 32
-        && data.newStatus is string && data.newStatus.size() <= 32
-        && data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 500
-        && data.createdAt is string && data.createdAt.size() <= 64;
-    }
-
-    function isValidConsentRequest(data) {
-      return data.keys().hasAll(['id', 'offerId', 'candidateUid', 'requestingHrUid', 'organizationId', 'requestedFields', 'status', 'createdAt', 'expiresAt'])
-        && data.keys().hasOnly(['id', 'offerId', 'candidateUid', 'requestingHrUid', 'organizationId', 'requestedFields', 'status', 'createdAt', 'expiresAt', 'revokedAt'])
-        && isValidId(data.id)
-        && isValidId(data.offerId)
-        && isValidId(data.candidateUid)
-        && isValidId(data.requestingHrUid)
-        && isValidId(data.organizationId)
-        && data.requestedFields is string && data.requestedFields.size() >= 2 && data.requestedFields.size() <= 240
-        && data.status in ['PENDING', 'APPROVED', 'REJECTED', 'REVOKED', 'EXPIRED']
-        && data.createdAt is string && data.createdAt.size() <= 64
-        && data.expiresAt is string && data.expiresAt.size() <= 64
-        && (!('revokedAt' in data) || (data.revokedAt is string && data.revokedAt.size() <= 64));
-    }
-
-    function isValidFraudReport(data) {
-      return data.keys().hasAll(['id', 'category', 'relatedOfferId', 'description', 'reporterUid', 'status', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['id', 'category', 'relatedOfferId', 'description', 'supportingEvidence', 'reporterUid', 'status', 'createdAt', 'updatedAt'])
-        && isValidId(data.id)
-        && data.category in ['FAKE_OFFER_LETTER', 'MODIFIED_COMPENSATION', 'IMPERSONATED_COMPANY', 'FAKE_HR_IDENTITY', 'DUPLICATE_OFFER', 'MISLEADING_INFORMATION', 'OTHER']
-        && isValidId(data.relatedOfferId)
-        && data.description is string && data.description.size() >= 10 && data.description.size() <= 2000
-        && (!('supportingEvidence' in data) || (data.supportingEvidence is string && data.supportingEvidence.size() <= 1000))
-        && isValidId(data.reporterUid)
-        && data.status in ['REPORT_SUBMITTED', 'UNDER_INVESTIGATION', 'EVIDENCE_REQUESTED', 'DECISION_PENDING', 'RESOLVED', 'APPEALED']
-        && data.createdAt is string && data.createdAt.size() <= 64
-        && data.updatedAt is string && data.updatedAt.size() <= 64;
-    }
-
-    function isValidInvestigation(data) {
-      return data.keys().hasAll(['id', 'fraudReportId', 'assignedAdminUid', 'status', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['id', 'fraudReportId', 'assignedAdminUid', 'status', 'findings', 'createdAt', 'updatedAt'])
-        && isValidId(data.id)
-        && isValidId(data.fraudReportId)
-        && isValidId(data.assignedAdminUid)
-        && data.status in ['UNDER_INVESTIGATION', 'EVIDENCE_REQUESTED', 'DECISION_PENDING', 'RESOLVED']
-        && (!('findings' in data) || (data.findings is string && data.findings.size() <= 2000))
-        && data.createdAt is string && data.createdAt.size() <= 64
-        && data.updatedAt is string && data.updatedAt.size() <= 64;
-    }
-
-    function isValidEvidenceRecord(data) {
-      return data.keys().hasAll(['id', 'investigationId', 'submittedByUid', 'evidenceType', 'summary', 'verifiedByAdmin', 'createdAt'])
-        && data.keys().hasOnly(['id', 'investigationId', 'submittedByUid', 'evidenceType', 'summary', 'verifiedByAdmin', 'createdAt'])
-        && isValidId(data.id)
-        && isValidId(data.investigationId)
-        && isValidId(data.submittedByUid)
-        && data.evidenceType is string && data.evidenceType.size() >= 1 && data.evidenceType.size() <= 64
-        && data.summary is string && data.summary.size() >= 5 && data.summary.size() <= 1000
-        && data.verifiedByAdmin is bool
-        && data.createdAt is string && data.createdAt.size() <= 64;
-    }
-
-    function isValidBlacklistRecord(data) {
-      return data.keys().hasAll(['id', 'entityType', 'targetEntityId', 'investigationId', 'evidenceRecordId', 'reviewerUid', 'reason', 'status', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['id', 'entityType', 'targetEntityId', 'investigationId', 'evidenceRecordId', 'reviewerUid', 'reason', 'status', 'createdAt', 'updatedAt'])
-        && isValidId(data.id)
-        && data.entityType in ['CANDIDATE', 'HR', 'COMPANY']
-        && isValidId(data.targetEntityId)
-        && isValidId(data.investigationId)
-        && isValidId(data.evidenceRecordId)
-        && isValidId(data.reviewerUid)
-        && data.reason is string && data.reason.size() >= 10 && data.reason.size() <= 1000
-        && data.status in ['UNDER_INVESTIGATION', 'CONFIRMED', 'APPEALED', 'OVERTURNED', 'SUSPENDED']
-        && data.createdAt is string && data.createdAt.size() <= 64
-        && data.updatedAt is string && data.updatedAt.size() <= 64;
-    }
-
-    function isValidAppeal(data) {
-      return data.keys().hasAll(['id', 'targetRecordId', 'targetType', 'appellantUid', 'statement', 'status', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['id', 'targetRecordId', 'targetType', 'appellantUid', 'statement', 'status', 'resolutionNote', 'createdAt', 'updatedAt'])
-        && isValidId(data.id)
-        && isValidId(data.targetRecordId)
-        && data.targetType in ['BLACKLIST', 'OFFER_REJECTION']
-        && isValidId(data.appellantUid)
-        && data.statement is string && data.statement.size() >= 10 && data.statement.size() <= 2000
-        && data.status in ['SUBMITTED', 'UNDER_REVIEW', 'UPHELD', 'DENIED']
-        && (!('resolutionNote' in data) || (data.resolutionNote is string && data.resolutionNote.size() <= 1000))
-        && data.createdAt is string && data.createdAt.size() <= 64
-        && data.updatedAt is string && data.updatedAt.size() <= 64;
-    }
-
-    function isValidNotification(data) {
-      return data.keys().hasAll(['id', 'recipientUid', 'title', 'message', 'read', 'createdAt'])
-        && data.keys().hasOnly(['id', 'recipientUid', 'title', 'message', 'read', 'createdAt'])
-        && isValidId(data.id)
-        && isValidId(data.recipientUid)
-        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
-        && data.message is string && data.message.size() >= 1 && data.message.size() <= 500
-        && data.read is bool
-        && data.createdAt is string && data.createdAt.size() <= 64;
-    }
-
-    function isValidAuditLog(data) {
-      return data.keys().hasAll(['id', 'actorUid', 'actorRole', 'action', 'targetEntity', 'correlationId', 'createdAt'])
-        && data.keys().hasOnly(['id', 'actorUid', 'actorRole', 'action', 'targetEntity', 'correlationId', 'metadataSummary', 'createdAt'])
-        && isValidId(data.id)
-        && isValidId(data.actorUid)
-        && data.actorRole is string && data.actorRole.size() >= 2 && data.actorRole.size() <= 32
-        && data.action is string && data.action.size() >= 2 && data.action.size() <= 80
-        && data.targetEntity is string && data.targetEntity.size() >= 2 && data.targetEntity.size() <= 120
-        && data.correlationId is string && data.correlationId.size() >= 4 && data.correlationId.size() <= 64
-        && (!('metadataSummary' in data) || (data.metadataSummary is string && data.metadataSummary.size() <= 500))
-        && data.createdAt is string && data.createdAt.size() <= 64;
-    }
+    // Backend Express API (Admin SDK) is the authoritative writer for all collections.
+    // All client direct writes (create, update, delete) are explicitly denied.
 
     match /users/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isPlatformAdmin());
       allow list: if isVerifiedUser() && resource.data.uid == request.auth.uid;
-      allow create: if isValidId(userId)
-        && isOwner(userId)
-        && isValidUserProfile(incoming())
-        && incoming().uid == request.auth.uid
-        && incoming().role in ['CANDIDATE', 'HR', 'COMPANY_ADMIN', 'PLACEMENT_COORDINATOR']
-        && (
-          (incoming().role == 'CANDIDATE' && incoming().onboardingState in ['PROFILE_INCOMPLETE', 'VERIFIED']) ||
-          (incoming().role in ['HR', 'COMPANY_ADMIN', 'PLACEMENT_COORDINATOR'] && incoming().onboardingState == 'VERIFICATION_PENDING')
-        );
-      allow update: if isValidId(userId)
-        && isValidUserProfile(incoming())
-        && incoming().uid == existing().uid
-        && incoming().createdAt == existing().createdAt
-        && (
-          isPlatformAdmin() ||
-          (
-            isOwner(userId)
-            && incoming().role == existing().role
-            && incoming().onboardingState == existing().onboardingState
-            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'location', 'headline', 'organizationId', 'updatedAt'])
-          )
-        );
-      allow delete: if false;
+      allow create, update, delete: if false;
     }
 
     match /organizations/{orgId} {
-      allow get: if isValidId(orgId) && isVerifiedUser();
+      allow get: if isValidId(orgId) && (
+        isPlatformAdmin() ||
+        (isVerifiedUser() && (existing().verificationStatus == 'VERIFIED' || existing().adminUid == request.auth.uid))
+      );
       allow list: if isVerifiedUser() && (resource.data.verificationStatus == 'VERIFIED' || resource.data.adminUid == request.auth.uid);
-      allow create: if isValidId(orgId)
-        && isVerifiedUser()
-        && isValidOrganization(incoming())
-        && incoming().id == orgId
-        && incoming().adminUid == request.auth.uid
-        && incoming().verificationStatus == 'PENDING';
-      allow update: if isValidId(orgId)
-        && isValidOrganization(incoming())
-        && incoming().id == existing().id
-        && incoming().adminUid == existing().adminUid
-        && incoming().createdAt == existing().createdAt
-        && (
-          isPlatformAdmin() ||
-          (
-            isOwner(existing().adminUid)
-            && incoming().verificationStatus == existing().verificationStatus
-            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'domain', 'registrationNumber', 'industry', 'headquarters', 'verificationDocSummary', 'updatedAt'])
-          )
-        );
-      allow delete: if false;
+      allow create, update, delete: if false;
     }
 
     match /organizationMembers/{memberId} {
@@ -326,121 +74,43 @@ service cloud.firestore {
         isPlatformAdmin()
       );
       allow list: if isVerifiedUser() && resource.data.userUid == request.auth.uid;
-      allow create: if isValidId(memberId)
-        && isValidOrgMember(incoming())
-        && incoming().id == memberId
-        && exists(/databases/$(database)/documents/organizations/$(incoming().organizationId))
-        && (
-          isPlatformAdmin() ||
-          (
-            get(/databases/$(database)/documents/organizations/$(incoming().organizationId)).data.adminUid == request.auth.uid
-          )
-        );
-      allow update: if isValidId(memberId)
-        && isValidOrgMember(incoming())
-        && incoming().id == existing().id
-        && incoming().organizationId == existing().organizationId
-        && incoming().userUid == existing().userUid
-        && incoming().createdAt == existing().createdAt
-        && (
-          isPlatformAdmin() ||
-          (
-            isVerifiedUser()
-            && get(/databases/$(database)/documents/organizations/$(existing().organizationId)).data.adminUid == request.auth.uid
-            && incoming().diff(existing()).affectedKeys().hasOnly(['memberRole', 'canVerifyOffers', 'canIssueOffers', 'status', 'updatedAt'])
-          )
-        );
-      allow delete: if false;
+      allow create, update, delete: if false;
     }
 
     match /offers/{offerId} {
       allow get: if isValidId(offerId) && (
         isOwner(existing().candidateUid) ||
         isPlatformAdmin() ||
-        (isVerifiedUser() && existing().organizationId is string && existing().organizationId.size() > 0 &&
-          exists(/databases/$(database)/documents/organizationMembers/$(existing().organizationId + '_' + request.auth.uid)) &&
-          get(/databases/$(database)/documents/organizationMembers/$(existing().organizationId + '_' + request.auth.uid)).data.status == 'ACTIVE')
+        isActiveOrgMember(existing().organizationId) ||
+        hasActiveConsentGrant(offerId)
       );
       allow list: if isVerifiedUser() && resource.data.candidateUid == request.auth.uid;
-      allow create: if isValidId(offerId)
-        && isVerifiedUser()
-        && isValidOffer(incoming())
-        && incoming().id == offerId
-        && incoming().candidateUid == request.auth.uid
-        && incoming().verificationStatus == 'PENDING';
-      allow update: if isValidId(offerId)
-        && isValidOffer(incoming())
-        && incoming().id == existing().id
-        && incoming().internalOfferId == existing().internalOfferId
-        && incoming().candidateUid == existing().candidateUid
-        && incoming().createdAt == existing().createdAt
-        && (
-          isPlatformAdmin() ||
-          (
-            isOwner(existing().candidateUid)
-            && incoming().verificationStatus == existing().verificationStatus
-            && incoming().annualCtc == existing().annualCtc
-            && incoming().fixedCompensation == existing().fixedCompensation
-            && incoming().variableCompensation == existing().variableCompensation
-            && existing().offerStatus != 'WITHDRAWN'
-            && incoming().diff(existing()).affectedKeys().hasOnly(['offerStatus', 'updatedAt'])
-          ) ||
-          (
-            isVerifiedUser()
-            && existing().organizationId is string && existing().organizationId.size() > 0
-            && exists(/databases/$(database)/documents/organizationMembers/$(existing().organizationId + '_' + request.auth.uid))
-            && get(/databases/$(database)/documents/organizationMembers/$(existing().organizationId + '_' + request.auth.uid)).data.status == 'ACTIVE'
-            && get(/databases/$(database)/documents/organizationMembers/$(existing().organizationId + '_' + request.auth.uid)).data.canVerifyOffers == true
-            && existing().candidateUid != request.auth.uid
-            && existing().verificationStatus in ['PENDING', 'UNDER_REVIEW']
-            && incoming().diff(existing()).affectedKeys().hasOnly(['verificationStatus', 'rejectionReason', 'updatedAt'])
-          )
-        );
-      allow delete: if false;
+      allow create, update, delete: if false;
     }
 
     match /offerDocuments/{docId} {
       allow get: if isValidId(docId) && (isOwner(existing().ownerUid) || isPlatformAdmin());
       allow list: if isVerifiedUser() && resource.data.ownerUid == request.auth.uid;
-      allow create: if isValidId(docId)
-        && isVerifiedUser()
-        && isValidOfferDocument(incoming())
-        && incoming().id == docId
-        && incoming().ownerUid == request.auth.uid
-        && exists(/databases/$(database)/documents/offers/$(incoming().offerId));
-      allow update, delete: if false;
+      allow create, update, delete: if false;
     }
 
     match /verificationRequests/{reqId} {
-      allow get: if isValidId(reqId) && (isOwner(existing().candidateUid) || isPlatformAdmin());
+      allow get: if isValidId(reqId) && (
+        isOwner(existing().candidateUid) ||
+        isPlatformAdmin() ||
+        isActiveOrgMember(existing().organizationId)
+      );
       allow list: if isVerifiedUser() && resource.data.candidateUid == request.auth.uid;
-      allow create: if isValidId(reqId)
-        && isVerifiedUser()
-        && isValidVerificationRequest(incoming())
-        && incoming().id == reqId
-        && incoming().candidateUid == request.auth.uid
-        && incoming().status == 'PENDING'
-        && exists(/databases/$(database)/documents/offers/$(incoming().offerId));
-      allow update: if isValidId(reqId)
-        && isValidVerificationRequest(incoming())
-        && incoming().id == existing().id
-        && incoming().offerId == existing().offerId
-        && incoming().candidateUid == existing().candidateUid
-        && incoming().createdAt == existing().createdAt
-        && isPlatformAdmin();
-      allow delete: if false;
+      allow create, update, delete: if false;
     }
 
     match /verificationEvents/{eventId} {
-      allow get: if isValidId(eventId) && isVerifiedUser();
+      allow get: if isValidId(eventId) && (
+        isPlatformAdmin() ||
+        (isVerifiedUser() && existing().reviewerUid == request.auth.uid)
+      );
       allow list: if isVerifiedUser() && resource.data.reviewerUid == request.auth.uid;
-      allow create: if isValidId(eventId)
-        && isVerifiedUser()
-        && isValidVerificationEvent(incoming())
-        && incoming().id == eventId
-        && incoming().reviewerUid == request.auth.uid
-        && exists(/databases/$(database)/documents/offers/$(incoming().offerId));
-      allow update, delete: if false;
+      allow create, update, delete: if false;
     }
 
     match /consentRequests/{consentId} {
@@ -453,126 +123,64 @@ service cloud.firestore {
         resource.data.candidateUid == request.auth.uid ||
         resource.data.requestingHrUid == request.auth.uid
       );
-      allow create: if isValidId(consentId)
-        && isVerifiedUser()
-        && isValidConsentRequest(incoming())
-        && incoming().id == consentId
-        && incoming().requestingHrUid == request.auth.uid
-        && incoming().status == 'PENDING'
-        && exists(/databases/$(database)/documents/offers/$(incoming().offerId));
-      allow update: if isValidId(consentId)
-        && isValidConsentRequest(incoming())
-        && incoming().id == existing().id
-        && incoming().offerId == existing().offerId
-        && incoming().candidateUid == existing().candidateUid
-        && incoming().requestingHrUid == existing().requestingHrUid
-        && incoming().organizationId == existing().organizationId
-        && incoming().createdAt == existing().createdAt
-        && (
-          isPlatformAdmin() ||
-          (
-            isOwner(existing().candidateUid)
-            && existing().status in ['PENDING', 'APPROVED']
-            && incoming().status in ['APPROVED', 'REJECTED', 'REVOKED']
-            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'revokedAt'])
-          )
-        );
-      allow delete: if false;
+      allow create, update, delete: if false;
+    }
+
+    match /offerConsentGrants/{grantId} {
+      allow get: if isValidId(grantId) && (
+        isOwner(existing().candidateUid) ||
+        isOwner(existing().requestingHrUid) ||
+        isPlatformAdmin()
+      );
+      allow list: if isVerifiedUser() && (
+        resource.data.candidateUid == request.auth.uid ||
+        resource.data.requestingHrUid == request.auth.uid
+      );
+      allow create, update, delete: if false;
     }
 
     match /fraudReports/{reportId} {
       allow get: if isValidId(reportId) && (isOwner(existing().reporterUid) || isPlatformAdmin());
       allow list: if isVerifiedUser() && resource.data.reporterUid == request.auth.uid;
-      allow create: if isValidId(reportId)
-        && isVerifiedUser()
-        && isValidFraudReport(incoming())
-        && incoming().id == reportId
-        && incoming().reporterUid == request.auth.uid
-        && incoming().status == 'REPORT_SUBMITTED';
-      allow update: if isValidId(reportId)
-        && isValidFraudReport(incoming())
-        && incoming().id == existing().id
-        && incoming().reporterUid == existing().reporterUid
-        && incoming().createdAt == existing().createdAt
-        && isPlatformAdmin();
-      allow delete: if false;
+      allow create, update, delete: if false;
     }
 
     match /investigations/{invId} {
-      allow get: if isValidId(invId) && isPlatformAdmin();
-      allow list: if isBootstrappedAdmin() || (isVerifiedUser() && resource.data.assignedAdminUid == request.auth.uid);
-      allow create, update: if isValidId(invId)
-        && isPlatformAdmin()
-        && isValidInvestigation(incoming())
-        && incoming().id == invId;
-      allow delete: if false;
+      allow get, list: if isPlatformAdmin();
+      allow create, update, delete: if false;
     }
 
     match /evidenceRecords/{evId} {
-      allow get: if isValidId(evId) && isPlatformAdmin();
-      allow list: if isBootstrappedAdmin() || (isVerifiedUser() && resource.data.submittedByUid == request.auth.uid);
-      allow create: if isValidId(evId)
-        && isPlatformAdmin()
-        && isValidEvidenceRecord(incoming())
-        && incoming().id == evId;
-      allow update, delete: if false;
+      allow get, list: if isPlatformAdmin();
+      allow create, update, delete: if false;
     }
 
     match /blacklistRecords/{blId} {
-      allow get: if isValidId(blId) && isPlatformAdmin();
-      allow list: if isBootstrappedAdmin() || (isVerifiedUser() && resource.data.reviewerUid == request.auth.uid);
-      allow create, update: if isValidId(blId)
-        && isPlatformAdmin()
-        && isValidBlacklistRecord(incoming())
-        && incoming().id == blId;
-      allow delete: if false;
+      allow get, list: if isPlatformAdmin();
+      allow create, update, delete: if false;
     }
 
     match /appeals/{appealId} {
       allow get: if isValidId(appealId) && (isOwner(existing().appellantUid) || isPlatformAdmin());
       allow list: if isVerifiedUser() && resource.data.appellantUid == request.auth.uid;
-      allow create: if isValidId(appealId)
-        && isVerifiedUser()
-        && isValidAppeal(incoming())
-        && incoming().id == appealId
-        && incoming().appellantUid == request.auth.uid
-        && incoming().status == 'SUBMITTED';
-      allow update: if isValidId(appealId)
-        && isValidAppeal(incoming())
-        && incoming().id == existing().id
-        && incoming().appellantUid == existing().appellantUid
-        && incoming().createdAt == existing().createdAt
-        && isPlatformAdmin();
-      allow delete: if false;
+      allow create, update, delete: if false;
     }
 
     match /notifications/{notifId} {
       allow get: if isValidId(notifId) && (isOwner(existing().recipientUid) || isPlatformAdmin());
       allow list: if isVerifiedUser() && resource.data.recipientUid == request.auth.uid;
-      allow create: if isValidId(notifId)
-        && isValidNotification(incoming())
-        && incoming().id == notifId
-        && (isOwner(incoming().recipientUid) || isPlatformAdmin());
-      allow update: if isValidId(notifId)
-        && isValidNotification(incoming())
-        && isOwner(existing().recipientUid)
-        && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
-      allow delete: if false;
+      allow create, update, delete: if false;
     }
 
     match /auditLogs/{auditId} {
       allow get: if isValidId(auditId) && (isOwner(existing().actorUid) || isPlatformAdmin());
       allow list: if isVerifiedUser() && resource.data.actorUid == request.auth.uid;
-      allow create: if isValidId(auditId)
-        && isVerifiedUser()
-        && isValidAuditLog(incoming())
-        && incoming().id == auditId
-        && incoming().actorUid == request.auth.uid;
-      allow update, delete: if false;
+      allow create, update, delete: if false;
     }
 
     match /test/connection {
       allow get: if isSignedIn();
+      allow write: if false;
     }
   }
 }

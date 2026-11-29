@@ -2,27 +2,31 @@
 
 ## 1. Identity & Server-Validated RBAC
 
-- **Authentication**: Firebase Authentication (Google Sign-In) issues short-lived ID tokens verified on the server via `firebase-admin/auth` (`verifyIdToken`).
-- **Isolated Demo Mode**: Demo accounts (`isDemo: true`) authenticate with HMAC-SHA256 signed tokens scoped strictly to demo records (`uid.startsWith('demo_')`) and cannot access or mutate real production data.
-- **No Client-Trusted Roles**: Every protected route derives `req.authContext` from the verified token and server-side user record. Frontend role headers or profile payloads cannot elevate privileges (`PLATFORM_ADMIN` and `PLACEMENT_COORDINATOR` cannot be self-assigned; `HR` and `COMPANY_ADMIN` remain unverified until approved by a `PLATFORM_ADMIN` or verified `COMPANY_ADMIN`).
+- **Authentication**: Firebase Authentication (Google Sign-In) issues short-lived ID tokens verified on the server via `firebase-admin/auth` (`verifyIdToken`, optionally checking token revocation via `FIREBASE_CHECK_REVOKED_TOKENS=true`).
+- **Verified Email Requirement**: Unverified email accounts (`email_verified !== true`) are blocked across protected onboarding, session, and business endpoints (`403 EMAIL_NOT_VERIFIED`).
+- **Bootstrap Admin Governance**: Platform administrators are provisioned from `BOOTSTRAP_ADMIN_EMAILS` only when `email_verified === true` and audited (`BOOTSTRAP_ADMIN_PROVISIONED`). Zero admin emails are hardcoded in source code or `firestore.rules`.
+- **Isolated Demo Mode**: Demo accounts (`isDemo: true`) operate in a segregated `InMemoryRepository` sandbox authenticated via HMAC-SHA256 tokens signed with `SESSION_SIGNING_SECRET` (minimum 32 characters enforced in production). Setting `ENABLE_DEMO_MODE=false` disables demo routes and rejects `demo.*` bearer tokens completely.
+- **No Client-Trusted Roles**: Every protected route derives `req.authContext` from the verified token and authoritative Firestore user document.
 
-## 2. Confidential Document Vault
+## 2. Authoritative Firestore Persistence & Fail-Closed Configuration
 
-- **Magic-Byte & Size Validation**: Every upload is checked for `%PDF-` magic bytes, MIME type, filename sanitization, and `MAX_PDF_UPLOAD_BYTES` (default 5 MB) prior to storage.
-- **No Public URLs & No Firestore Blobs**: PDF binaries are stored outside `public/` and `dist/` (`.private_vault/` locally, or private GCS `private-offers/` bucket in production) and streamed only after server-side ownership/authorization checks (`GET /api/documents/:id/download`) with `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
-- **SHA-256 Fingerprinting & Duplicate Detection**: Cryptographic hashes and normalized text Jaccard similarity detect recycled or forged letters before manual adjudication.
+- **Single Authoritative Writer**: All business mutations execute inside the Express backend using `FirestoreRepository` (`firebase-admin/firestore`) with Firestore `runTransaction` for multi-record state changes (offer + document linking, organization rejection revoking members, consent grants, fraud investigations, evidence-backed blacklisting, and appeals).
+- **No Frontend Direct Writes**: Client-side Firestore writes are disabled across the frontend and blocked (`allow create, update, delete: if false;`) in `firestore.rules`.
+- **Startup Production Guards**: `validateServerConfig` fails fast at startup if production runs without `DATABASE_DRIVER=firestore`, `STORAGE_DRIVER=gcs` with `GCS_BUCKET_NAME`, a strong `SESSION_SIGNING_SECRET` (when demo mode is active), or if `ALLOWED_CORS_ORIGINS` contains `*`.
 
-## 3. Consent-First Compensation Privacy
+## 3. Confidential Document Vault
 
-- Compensation fields (`annualCtc`, `fixedCompensation`, `variableCompensation`) are masked (`compensationRedacted: true`) by default to external HR and Placement Coordinators (who also receive redacted candidate identifiers).
-- Access requires an explicit `ConsentRequest` approved by the candidate with an expiration window (`expiresAt`) and instant revocation (`POST /api/consent/:id/revoke`).
+- **Magic-Byte, MIME, & Size Validation**: Every upload checks `%PDF-` magic bytes, allowed PDF MIME types, filename sanitization, and `MAX_PDF_UPLOAD_BYTES` (default 5 MB) prior to storage.
+- **Private GCS Bucket & Authenticated Streaming**: PDF binaries are stored outside `public/`/`dist/` in private Google Cloud Storage (`private-offers/<key>`) with uniform bucket-level access and public access prevention verified by `/api/health`. Downloads stream strictly through `GET /api/documents/:id/download` with `Cache-Control: no-store` and `X-Content-Type-Options: nosniff` after ownership/organization authorization checks. Zero public or signed URLs are exposed.
+- **No Silent Storage Fallback**: Missing `GCS_BUCKET_NAME` or unreachable Cloud Storage throws `StorageUnavailableError` (`503`) rather than falling back to ephemeral local disk.
 
-## 4. Advisory AI Boundary
+## 4. Consent-First Privacy & Cohort Suppression
+
+- Compensation fields (`annualCtc`, `fixedCompensation`, `variableCompensation`) are masked (`compensationRedacted: true`) by default to external HR and Placement Coordinators.
+- Access requires an explicit `ConsentRequest` / `OfferConsentGrant` approved by the candidate with an expiration timestamp and instant server-side revocation (`POST /api/consent/:id/revoke`).
+- Aggregated analytics enforce currency separation and suppress cohorts smaller than `n = 3` (`suppressed: true`, `null` averages/medians/buckets).
+
+## 5. Advisory AI Boundary & Evidence-Backed Enforcement
 
 - `@google/genai` runs strictly server-side (`server/geminiExtractor.ts`) using `GEMINI_API_KEY`.
-- Gemini output is schema-validated with Zod and treated purely as advisory extraction + anomaly signals (`aiExtraction` / `anomalyWarnings`). It never auto-verifies offers or auto-blacklists companies/users.
-
-## 5. Firestore Rules & Audit Integrity
-
-- `/firestore.rules` enforces default-deny, owner/role isolation, immutable `createdAt`/`uid` ownership fields, explicit field-level validation, and no client deletion of audit logs (`auditLogs`), verified evidence (`evidenceRecords`), or blacklist entries (`blacklistRecords`).
-- Platform actions append structured events to `auditLogs` and surface evidence-backed appeals (`POST /api/blacklist/appeals`, `PATCH /api/blacklist/appeals/:id`).
+- Gemini output is Zod-validated and strictly advisory; offers are never auto-verified and entities are never auto-blacklisted. Blacklisting requires an active `Investigation` and an admin-verified `EvidenceRecord`.

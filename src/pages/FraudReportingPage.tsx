@@ -3,7 +3,6 @@ import { AppShell } from '../components/AppShell';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch } from '../lib/api';
-import { syncFraudReportToFirestore } from '../lib/firestoreSync';
 import type { FraudCategory, FraudReport } from '../shared/types';
 
 export function FraudReportingPage() {
@@ -46,9 +45,6 @@ export function FraudReportingPage() {
           supportingEvidence,
         }),
       });
-      if (!isDemo && res.report) {
-        await syncFraudReportToFirestore(res.report);
-      }
       setDescription('');
       setSupportingEvidence('');
       setMessage(`Fraud report ${res.report.id} submitted and routed for administrator investigation.`);

@@ -3,15 +3,10 @@ import { AppShell } from '../components/AppShell';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch } from '../lib/api';
-import {
-  syncEvidenceRecordToFirestore,
-  syncFraudReportToFirestore,
-  syncInvestigationToFirestore,
-} from '../lib/firestoreSync';
 import type { EvidenceRecord, FraudReport, Investigation } from '../shared/types';
 
 export function InvestigationsPage() {
-  const { profile, isDemo } = useAuth();
+  const { profile } = useAuth();
   const [investigations, setInvestigations] = useState<Investigation[]>([]);
   const [evidence, setEvidence] = useState<EvidenceRecord[]>([]);
   const [reports, setReports] = useState<FraudReport[]>([]);
@@ -63,17 +58,13 @@ export function InvestigationsPage() {
     setError(null);
     setMessage(null);
     try {
-      const res = await apiFetch<{ report: FraudReport; investigation: Investigation | null }>(
+      await apiFetch<{ report: FraudReport; investigation: Investigation | null }>(
         `/api/fraud/reports/${activeReport.id}`,
         {
           method: 'PATCH',
           body: JSON.stringify({ status, findings }),
         },
       );
-      if (!isDemo) {
-        if (res.report) await syncFraudReportToFirestore(res.report);
-        if (res.investigation) await syncInvestigationToFirestore(res.investigation);
-      }
       setFindings('');
       setMessage('Investigation findings updated.');
       await loadAll();
@@ -88,7 +79,7 @@ export function InvestigationsPage() {
     setError(null);
     setMessage(null);
     try {
-      const res = await apiFetch<{ evidenceRecord: EvidenceRecord }>(
+      await apiFetch<{ evidenceRecord: EvidenceRecord }>(
         `/api/investigations/${activeInv.id}/evidence`,
         {
           method: 'POST',
@@ -99,9 +90,6 @@ export function InvestigationsPage() {
           }),
         },
       );
-      if (!isDemo && res.evidenceRecord) {
-        await syncEvidenceRecordToFirestore(res.evidenceRecord);
-      }
       setEvSummary('');
       setMessage('Verified evidence record attached to investigation.');
       await loadAll();

@@ -7,19 +7,9 @@ import { AlertTriangle, CheckCircle2, FileUp, Sparkles } from 'lucide-react';
 import { AppShell } from '../components/AppShell';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch } from '../lib/api';
-import {
-  syncOfferDocumentToFirestore,
-  syncOfferToFirestore,
-  syncVerificationRequestToFirestore,
-} from '../lib/firestoreSync';
 import { validateCompensationBreakdown } from '../shared/domain';
 import { createOfferSchema } from '../shared/schemas';
-import type {
-  AIExtractedOfferFields,
-  Offer,
-  OfferDocument,
-  VerificationRequest,
-} from '../shared/types';
+import type { AIExtractedOfferFields, Offer } from '../shared/types';
 
 type OfferFormValues = z.input<typeof createOfferSchema>;
 
@@ -83,7 +73,7 @@ trailer
 }
 
 export function UploadOfferPage() {
-  const { isDemo } = useAuth();
+  useAuth();
   const navigate = useNavigate();
   const [uploadingPdf, setUploadingPdf] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -155,21 +145,10 @@ export function UploadOfferPage() {
     try {
       const res = await apiFetch<{
         offer: Offer;
-        offerDocument?: OfferDocument | null;
-        verificationRequest?: VerificationRequest;
       }>('/api/offers', {
         method: 'POST',
         body: JSON.stringify(values),
       });
-      if (!isDemo) {
-        await syncOfferToFirestore(res.offer);
-        if (res.offerDocument) {
-          await syncOfferDocumentToFirestore(res.offerDocument);
-        }
-        if (res.verificationRequest) {
-          await syncVerificationRequestToFirestore(res.verificationRequest);
-        }
-      }
       navigate(`/offers/${res.offer.id}`);
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : 'Unable to submit offer.');

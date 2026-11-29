@@ -2,6 +2,7 @@ node_modules/
 build/
 dist/
 coverage/
+server.js
 .DS_Store
 *.log
 .env*
@@ -9,3 +10,5 @@ coverage/
 .private_vault/
 .offertrust_data/
 .playwright-cli/
+firestore-debug.log
+firebase-debug.log

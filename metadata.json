@@ -2,5 +2,7 @@
   "name": "OfferTrust",
   "description": "Verified Offers. Transparent Hiring. Trusted Recruitment. Enterprise recruitment offer verification, consent-based compensation sharing, and anti-fraud audit platform.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

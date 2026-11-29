@@ -4,7 +4,7 @@ export const safeIdRegex = /^[a-zA-Z0-9_-]{1,128}$/;
 
 export const onboardingSchema = z.object({
   displayName: z.string().trim().min(2, 'Full name is required').max(120),
-  role: z.enum(['CANDIDATE', 'HR', 'COMPANY_ADMIN', 'PLACEMENT_COORDINATOR']),
+  role: z.enum(['CANDIDATE', 'HR', 'COMPANY_ADMIN', 'PLACEMENT_COORDINATOR', 'PLATFORM_ADMIN']),
   organizationName: z.string().trim().max(160).optional(),
   organizationDomain: z.string().trim().max(120).optional(),
   phone: z.string().trim().max(32).optional(),
@@ -43,7 +43,7 @@ export const updateOfferStatusSchema = z.object({
 });
 
 export const verifyOfferDecisionSchema = z.object({
-  decision: z.enum(['UNDER_REVIEW', 'VERIFIED', 'REJECTED', 'EXPIRED']),
+  decision: z.enum(['UNDER_REVIEW', 'VERIFIED', 'REJECTED']),
   reason: z.string().trim().min(5, 'A clear decision reason (min 5 chars) is required').max(500),
 });
 

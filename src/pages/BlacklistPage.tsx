@@ -3,11 +3,10 @@ import { AppShell } from '../components/AppShell';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch } from '../lib/api';
-import { syncBlacklistRecordToFirestore } from '../lib/firestoreSync';
 import type { BlacklistEntityType, BlacklistRecord, EvidenceRecord, Investigation } from '../shared/types';
 
 export function BlacklistPage() {
-  const { profile, isDemo } = useAuth();
+  const { profile } = useAuth();
   const [records, setRecords] = useState<BlacklistRecord[]>([]);
   const [investigations, setInvestigations] = useState<Investigation[]>([]);
   const [evidence, setEvidence] = useState<EvidenceRecord[]>([]);
@@ -68,9 +67,6 @@ export function BlacklistPage() {
           status,
         }),
       });
-      if (!isDemo && res.blacklistRecord) {
-        await syncBlacklistRecordToFirestore(res.blacklistRecord);
-      }
       setTargetEntityId('');
       setTargetLabel('');
       setReason('');

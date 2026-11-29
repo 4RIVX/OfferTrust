@@ -3,11 +3,10 @@ import { AppShell } from '../components/AppShell';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch } from '../lib/api';
-import { updateFirestoreFields } from '../lib/firestoreSync';
 import type { AuditLog, UserProfile } from '../shared/types';
 
 export function CandidateProfilePage() {
-  const { profile, isDemo, refreshProfile } = useAuth();
+  const { profile, refreshProfile } = useAuth();
   const [displayName, setDisplayName] = useState(profile?.displayName || '');
   const [phone, setPhone] = useState(profile?.phone || '');
   const [location, setLocation] = useState(profile?.location || '');
@@ -43,19 +42,10 @@ export function CandidateProfilePage() {
     setError(null);
     setSavedMessage(null);
     try {
-      const updated = await apiFetch<{ profile: UserProfile }>('/api/candidates/me', {
+      await apiFetch<{ profile: UserProfile }>('/api/candidates/me', {
         method: 'PATCH',
         body: JSON.stringify({ displayName, phone, location, headline }),
       });
-      if (!isDemo && profile) {
-        await updateFirestoreFields('users', profile.uid, {
-          displayName: updated.profile.displayName,
-          phone: updated.profile.phone ?? '',
-          location: updated.profile.location ?? '',
-          headline: updated.profile.headline ?? '',
-          updatedAt: updated.profile.updatedAt,
-        });
-      }
       await refreshProfile();
       setSavedMessage('Profile updated successfully.');
     } catch (err) {

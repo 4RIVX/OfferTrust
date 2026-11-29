@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { GoogleAuthProvider, getAuth, signInWithPopup, signOut } from 'firebase/auth';
-import { doc, getDoc, getDocFromServer, getFirestore, setDoc, updateDoc } from 'firebase/firestore';
+import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
@@ -90,42 +90,4 @@ export async function signInWithGoogle() {
 
 export async function signOutFirebase() {
   return signOut(auth);
-}
-
-function stripUndefined(payload: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(payload).filter(([, value]) => value !== undefined));
-}
-
-export async function syncDocumentToFirestore(
-  collectionName: string,
-  documentId: string,
-  payload: Record<string, unknown>,
-): Promise<void> {
-  if (!auth.currentUser || !auth.currentUser.emailVerified) return;
-  const path = `${collectionName}/${documentId}`;
-  try {
-    const cleanPayload = stripUndefined(payload);
-    await setDoc(doc(db, collectionName, documentId), cleanPayload);
-  } catch (error) {
-    const info = buildFirestoreErrorInfo(error, OperationType.WRITE, path);
-    console.error('Firestore Sync Error:', JSON.stringify(info));
-  }
-}
-
-export async function updateFirestoreFields(
-  collectionName: string,
-  documentId: string,
-  fields: Record<string, unknown>,
-): Promise<void> {
-  if (!auth.currentUser || !auth.currentUser.emailVerified) return;
-  const path = `${collectionName}/${documentId}`;
-  const docRef = doc(db, collectionName, documentId);
-  try {
-    const snap = await getDoc(docRef);
-    if (!snap.exists()) return;
-    await updateDoc(docRef, stripUndefined(fields));
-  } catch (error) {
-    const info = buildFirestoreErrorInfo(error, OperationType.UPDATE, path);
-    console.error('Firestore Update Error:', JSON.stringify(info));
-  }
 }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   calculateTextSimilarity,
   canRolePerform,
@@ -9,9 +9,71 @@ import {
   validateOfferStatusTransition,
   validateVerificationTransition,
 } from '../src/shared/domain.ts';
+import { computeAnalyticsOverview, computeCompensationAnalytics } from '../server/analytics.ts';
+import { loadServerConfig, validateServerConfig, type ServerConfig } from '../server/config.ts';
 import { sha256Hex, validatePdfSignature } from '../server/security.ts';
 import { buildMinimalPdfBuffer } from '../server/samplePdf.ts';
-import type { ConsentRequest, Offer } from '../src/shared/types.ts';
+import { GcsPrivateStorageAdapter, StorageUnavailableError } from '../server/storage.ts';
+import type {
+  ConsentRequest,
+  Offer,
+  Organization,
+  VerificationEvent,
+  VerificationRequest,
+} from '../src/shared/types.ts';
+
+function makeOffer(overrides: Partial<Offer>): Offer {
+  return {
+    id: 'o1',
+    internalOfferId: 'OT-2026-TEST1',
+    externalOfferCode: 'EXT-1',
+    candidateUid: 'cand1',
+    candidateName: 'Maya Lin',
+    organizationId: 'org_acme',
+    companyName: 'Acme Cloud',
+    jobTitle: 'Backend Engineer',
+    jobLocation: 'San Francisco',
+    experienceLevel: 'SENIOR',
+    annualCtc: 180000,
+    fixedCompensation: 150000,
+    variableCompensation: 30000,
+    currency: 'USD',
+    compensationDiscrepancyWarning: false,
+    joiningDate: '2027-01-10',
+    expiryDate: '2026-12-20',
+    offerStatus: 'OFFERED',
+    verificationStatus: 'VERIFIED',
+    duplicateFlag: false,
+    similarityFlag: false,
+    createdAt: '2026-11-01T00:00:00.000Z',
+    updatedAt: '2026-11-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+function makeBaseProdConfig(overrides: Partial<ServerConfig> = {}): ServerConfig {
+  return {
+    nodeEnv: 'production',
+    isProduction: true,
+    isTest: false,
+    port: 8080,
+    databaseDriver: 'firestore',
+    storageDriver: 'gcs',
+    gcsBucketName: 'offertrust-private-vault',
+    sessionSigningSecret: 'a-very-long-random-production-secret-32chars',
+    bootstrapAdminEmails: ['admin@offertrust.org'],
+    allowedCorsOrigins: ['https://offertrust.example.com'],
+    appUrl: 'https://offertrust.example.com',
+    maxPdfUploadBytes: 5 * 1024 * 1024,
+    enableDemoMode: true,
+    checkRevokedTokens: true,
+    firebase: {
+      projectId: 'data-blend-vc62s',
+      firestoreDatabaseId: 'ai-studio-db8ae481-3793-430e-8784-4f30045b0e1c',
+    },
+    ...overrides,
+  };
+}
 
 describe('OfferTrust Core Domain Unit Tests', () => {
   it('validates compensation breakdown and flags discrepancy when fixed + variable > CTC', () => {
@@ -75,31 +137,11 @@ describe('OfferTrust Core Domain Unit Tests', () => {
   });
 
   it('redacts compensation unless viewer is owner, admin, issuing org, or has active consent', () => {
-    const offer: Offer = {
-      id: 'o1',
-      internalOfferId: 'OT-2026-TEST1',
-      externalOfferCode: 'EXT-1',
-      candidateUid: 'cand1',
-      candidateName: 'Maya Lin',
-      organizationId: 'org_acme',
-      companyName: 'Acme',
-      jobTitle: 'Engineer',
-      jobLocation: 'SF',
-      experienceLevel: 'SENIOR',
+    const offer = makeOffer({
       annualCtc: 190000,
       fixedCompensation: 160000,
       variableCompensation: 30000,
-      currency: 'USD',
-      compensationDiscrepancyWarning: false,
-      joiningDate: '2027-01-10',
-      expiryDate: '2026-12-20',
-      offerStatus: 'OFFERED',
-      verificationStatus: 'VERIFIED',
-      duplicateFlag: false,
-      similarityFlag: false,
-      createdAt: '2026-11-01T00:00:00.000Z',
-      updatedAt: '2026-11-01T00:00:00.000Z',
-    };
+    });
 
     const unconsentedHrView = redactOfferForViewer(offer, 'hr_ext', 'HR', 'org_other', []);
     expect(unconsentedHrView.compensationRedacted).toBe(true);
@@ -186,5 +228,179 @@ describe('OfferTrust Core Domain Unit Tests', () => {
     expect(canRolePerform('PLATFORM_ADMIN', 'MANAGE_BLACKLIST')).toBe(true);
     expect(canRolePerform('HR', 'REQUEST_CONSENT')).toBe(true);
     expect(canRolePerform('PLACEMENT_COORDINATOR', 'VERIFY_OFFER')).toBe(false);
+  });
+});
+
+describe('OfferTrust Analytics Accuracy & Privacy Suppression Tests', () => {
+  it('computes real verification duration from timestamps and returns null when no offers are decided', () => {
+    const orgs: Organization[] = [
+      {
+        id: 'org1',
+        name: 'Acme',
+        domain: 'acme.com',
+        verificationStatus: 'VERIFIED',
+        adminUid: 'a1',
+        createdAt: '2026-11-01T00:00:00.000Z',
+        updatedAt: '2026-11-01T00:00:00.000Z',
+      },
+    ];
+
+    const pendingOnly = computeAnalyticsOverview({
+      organizations: orgs,
+      offers: [makeOffer({ id: 'o_pend', verificationStatus: 'PENDING' })],
+      investigations: [],
+      verificationRequests: [],
+      verificationEvents: [],
+    });
+    expect(pendingOnly.averageVerificationHours).toBeNull();
+    expect(pendingOnly.decidedOfferCount).toBe(0);
+
+    const offers: Offer[] = [
+      makeOffer({ id: 'o1', verificationStatus: 'VERIFIED', createdAt: '2026-11-01T00:00:00.000Z' }),
+      makeOffer({ id: 'o2', verificationStatus: 'REJECTED', createdAt: '2026-11-02T00:00:00.000Z' }),
+    ];
+    const reqs: VerificationRequest[] = [
+      {
+        id: 'vr1',
+        offerId: 'o1',
+        candidateUid: 'cand1',
+        status: 'VERIFIED',
+        stage: 'FINAL_DECISION',
+        createdAt: '2026-11-01T00:00:00.000Z',
+        updatedAt: '2026-11-01T02:00:00.000Z',
+      },
+      {
+        id: 'vr2',
+        offerId: 'o2',
+        candidateUid: 'cand2',
+        status: 'REJECTED',
+        stage: 'FINAL_DECISION',
+        createdAt: '2026-11-02T00:00:00.000Z',
+        updatedAt: '2026-11-02T04:00:00.000Z',
+      },
+    ];
+    const events: VerificationEvent[] = [
+      {
+        id: 've1',
+        offerId: 'o1',
+        reviewerUid: 'hr1',
+        previousStatus: 'PENDING',
+        newStatus: 'VERIFIED',
+        reason: 'Verified',
+        createdAt: '2026-11-01T02:00:00.000Z',
+      },
+      {
+        id: 've2',
+        offerId: 'o2',
+        reviewerUid: 'hr1',
+        previousStatus: 'PENDING',
+        newStatus: 'REJECTED',
+        reason: 'Mismatch',
+        createdAt: '2026-11-02T04:00:00.000Z',
+      },
+    ];
+
+    const decided = computeAnalyticsOverview({
+      organizations: orgs,
+      offers,
+      investigations: [],
+      verificationRequests: reqs,
+      verificationEvents: events,
+    });
+    expect(decided.averageVerificationHours).toBe(3);
+    expect(decided.decidedOfferCount).toBe(2);
+  });
+
+  it('groups compensation strictly by currency and suppresses cohorts smaller than 3', () => {
+    const offers: Offer[] = [
+      // 3 USD Backend Engineer offers -> exposed
+      makeOffer({ id: 'u1', jobTitle: 'Backend Engineer', currency: 'USD', annualCtc: 160000, fixedCompensation: 140000, variableCompensation: 20000 }),
+      makeOffer({ id: 'u2', jobTitle: 'Backend Engineer', currency: 'USD', annualCtc: 180000, fixedCompensation: 150000, variableCompensation: 30000 }),
+      makeOffer({ id: 'u3', jobTitle: 'Backend Engineer', currency: 'USD', annualCtc: 200000, fixedCompensation: 160000, variableCompensation: 40000 }),
+      // 2 INR Backend Engineer offers -> separate currency group AND suppressed (n < 3)
+      makeOffer({ id: 'i1', jobTitle: 'Backend Engineer', currency: 'INR', annualCtc: 3200000, fixedCompensation: 2800000, variableCompensation: 400000 }),
+      makeOffer({ id: 'i2', jobTitle: 'Backend Engineer', currency: 'INR', annualCtc: 3600000, fixedCompensation: 3100000, variableCompensation: 500000 }),
+    ];
+
+    const result = computeCompensationAnalytics(offers);
+    expect(result.privacyCohortThreshold).toBe(3);
+
+    const usdRole = result.byRole.find((r) => r.roleTitle === 'Backend Engineer' && r.currency === 'USD');
+    const inrRole = result.byRole.find((r) => r.roleTitle === 'Backend Engineer' && r.currency === 'INR');
+
+    expect(usdRole).toBeDefined();
+    expect(usdRole?.suppressed).toBe(false);
+    expect(usdRole?.averageCtc).toBe(180000);
+    expect(usdRole?.medianCtc).toBe(180000);
+
+    expect(inrRole).toBeDefined();
+    expect(inrRole?.suppressed).toBe(true);
+    expect(inrRole?.averageCtc).toBeNull();
+    expect(inrRole?.medianCtc).toBeNull();
+
+    const inrCur = result.byCurrency.find((c) => c.currency === 'INR');
+    expect(inrCur?.suppressed).toBe(true);
+    expect(inrCur?.distributionBuckets).toEqual([]);
+    expect(inrCur?.fixedVsVariableRatio).toEqual({ fixedPercent: null, variablePercent: null });
+  });
+});
+
+describe('OfferTrust Production Configuration & Private GCS Validation Tests', () => {
+  it('rejects insecure or incomplete production configurations cleanly', () => {
+    expect(() =>
+      validateServerConfig(makeBaseProdConfig({ storageDriver: 'gcs', gcsBucketName: '' })),
+    ).toThrow(/GCS_BUCKET_NAME/);
+
+    expect(() =>
+      validateServerConfig(makeBaseProdConfig({ databaseDriver: 'memory' })),
+    ).toThrow(/DATABASE_DRIVER/);
+
+    expect(() =>
+      validateServerConfig(makeBaseProdConfig({ sessionSigningSecret: 'too-short' })),
+    ).toThrow(/SESSION_SIGNING_SECRET/);
+
+    expect(() =>
+      validateServerConfig(makeBaseProdConfig({ allowedCorsOrigins: ['*'] })),
+    ).toThrow(/ALLOWED_CORS_ORIGINS/);
+
+    expect(() =>
+      validateServerConfig(makeBaseProdConfig({ bootstrapAdminEmails: ['not-an-email'] })),
+    ).toThrow(/BOOTSTRAP_ADMIN_EMAILS/);
+
+    expect(() => validateServerConfig(makeBaseProdConfig())).not.toThrow();
+    expect(loadServerConfig().bootstrapAdminEmails).not.toContain('arivumathi224@gmail.com');
+  });
+
+  it('verifies GCS bucket health, hardening warnings, and fail-closed StorageUnavailableError', async () => {
+    expect(() => new GcsPrivateStorageAdapter('')).toThrow(/GCS_BUCKET_NAME/);
+
+    const mockBucket = {
+      exists: vi.fn().mockResolvedValue([true]),
+      getMetadata: vi.fn().mockResolvedValue([
+        {
+          iamConfiguration: {
+            uniformBucketLevelAccess: { enabled: true },
+            publicAccessPrevention: 'enforced',
+          },
+        },
+      ]),
+      file: vi.fn().mockReturnValue({
+        save: vi.fn().mockRejectedValue(new Error('permission denied')),
+        exists: vi.fn().mockRejectedValue(new Error('network timeout')),
+        download: vi.fn(),
+      }),
+    } as unknown as ConstructorParameters<typeof GcsPrivateStorageAdapter>[1];
+
+    const adapter = new GcsPrivateStorageAdapter('offertrust-private-vault', mockBucket);
+    const health = await adapter.checkHealth();
+    expect(health.ok).toBe(true);
+    expect(health.uniformBucketLevelAccess).toBe(true);
+    expect(health.publicAccessPrevention).toBe('enforced');
+
+    await expect(adapter.putPrivateObject('safe-doc.pdf', Buffer.from('%PDF-1.4'))).rejects.toThrow(
+      StorageUnavailableError,
+    );
+    await expect(adapter.exists('safe-doc.pdf')).rejects.toThrow(StorageUnavailableError);
+    await expect(() => adapter.putPrivateObject('../escape.pdf', Buffer.from('%PDF'))).rejects.toThrow();
   });
 });

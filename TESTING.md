@@ -2,40 +2,36 @@
 
 ## Test Suites
 
-1. **Pure Domain & Cryptographic Logic (`/tests/domain.test.ts`)**
-   - PDF magic-byte (`%PDF-`) validation, malformed buffer rejection, size enforcement, SHA-256 deterministic hashing, filename sanitization, text normalization, Jaccard similarity duplicate scoring, consent active/expired/revoked state resolution, compensation redaction, and role route guards.
-2. **Express API & RBAC Authorization Integration Tests (`/tests/api-security.test.ts`)**
-   - Unauthenticated `401` enforcement across protected endpoints.
-   - Server-side role validation & privilege-escalation prevention (`PLATFORM_ADMIN` and privileged roles blocked from self-assignment).
-   - Valid PDF upload -> SHA-256 fingerprinting -> private storage persistence -> authorized download vs `403` cross-candidate access denial -> non-PDF signature rejection.
-   - Candidate consent lifecycle: HR compensation redacted before approval, visible when active, immediately redacted upon revocation.
-   - Company verification pending block on HR offer verification until Platform Admin approval, followed by verification, fraud reporting, admin evidence-based blacklisting, appeal creation, and audit log integrity.
-3. **React UI & Accessibility Tests (`/tests/ui-accessibility.test.tsx`)**
-   - Renders `LoginPage`, `UnauthorizedPage`, and `StatusBadge` with `jsdom` + `@testing-library/react`, asserting accessible headings, ARIA status labels, and explicit login/demo action controls.
-4. **Firestore Security Rules Verification (`/firestore.rules.test.ts` & `eslint firestore.rules`)**
-   - Static rules structure assertions + `@firebase/eslint-plugin-security-rules` validation across `firestore.rules`.
+1. **Pure Domain, Analytics, Config & Storage Unit Tests (`/tests/domain.test.ts`)**
+   - Compensation discrepancy validation, `%PDF-` magic-byte verification, SHA-256 deterministic fingerprinting, normalized text Jaccard similarity, consent active/expired/revoked resolution, viewer-based compensation & coordinator PII redaction, and role permission matrix.
+   - Analytics computation: real timestamp verification duration (`null` when 0 decided offers), multi-currency grouping, and strict `n < 3` privacy cohort suppression.
+   - Production configuration guardrails (`validateServerConfig`) and `GcsPrivateStorageAdapter` health checks & fail-closed `StorageUnavailableError` behavior.
+2. **API Integration, Concurrency & Security Tests (`/tests/api-security.test.ts`)**
+   - Unauthenticated `401` and `email_verified=false` `403` enforcement.
+   - Firebase ID token verification, dynamic `BOOTSTRAP_ADMIN_EMAILS`, privilege-escalation prevention, strict CORS blocking unauthorized `.run.app` origins, and `ENABLE_DEMO_MODE=false` lockout.
+   - PDF validation, SHA-256 duplicate detection, concurrent `Promise.all` offer-document linking atomicity, cross-org verification denial, and authenticated document download isolation.
+   - Candidate consent approval/revocation, full fraud -> investigation -> verified evidence -> blacklist -> appeal workflow, coordinator redaction, analytics `n < 3` suppression, and `503` service unavailability surfacing.
+3. **Real Firebase Firestore Emulator Rules & Multi-Instance Persistence Tests (`/tests/firestore-emulator.test.ts`)**
+   - Executes against the real local Cloud Firestore Emulator via `firebase emulators:exec --only firestore`.
+   - Verifies `firestore.rules` with `@firebase/rules-unit-testing`: unauthenticated/unverified denial, client write denial on all collections, cross-candidate offer read IDOR denial, `offerConsentGrants` read access while active and immediate denial upon revocation, and admin-only `blacklistRecords` reads.
+   - Verifies two independent `FirestoreRepository` server instances sharing the emulator persist onboarding/offers reliably and serialize concurrent offer-document transactions cleanly.
+4. **React UI & Accessibility Tests (`/tests/ui-accessibility.test.tsx`)**
+   - Renders `LoginPage`, `UnauthorizedPage`, and `StatusBadge` with `jsdom` + `@testing-library/react`.
+5. **Firestore Security Rules Linter & Structural Audit (`/firestore.rules.test.ts` & `eslint firestore.rules`)**
+   - Verifies default-deny, zero hardcoded emails, server-only write lock, and all `firebase-blueprint.json` collection match blocks.
 
 ## Commands
 
 ```bash
-# Run all Vitest unit, API integration, authorization, UI, and rules suites
+# Run unit, API integration, UI accessibility, and rules structural suites
 npm test
 
 # Run Firebase security rules ESLint validator
 npm run test:rules
 
+# Run real Firestore Emulator security rules & persistence integration tests (requires JRE)
+npm run test:emulator
+
 # Run TypeScript typechecking
 npm run lint
 ```
-
-## Latest Verified Execution
-
-- `npm test` (`vitest run`): **4 test files passed, 21/21 tests passed**
-  - `tests/domain.test.ts` (8 tests)
-  - `firestore.rules.test.ts` (5 tests)
-  - `tests/api-security.test.ts` (6 tests)
-  - `tests/ui-accessibility.test.tsx` (2 tests)
-- `npm run test:rules` (`eslint firestore.rules`): **Passed (0 errors, 0 warnings)**
-- `npm run lint` (`tsc --noEmit`): **Passed (0 errors)**
-- `npm run build` (`vite build`): **Passed**
-

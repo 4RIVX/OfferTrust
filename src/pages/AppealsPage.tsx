@@ -3,7 +3,6 @@ import { AppShell } from '../components/AppShell';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch } from '../lib/api';
-import { syncAppealToFirestore } from '../lib/firestoreSync';
 import type { Appeal } from '../shared/types';
 
 export function AppealsPage() {
@@ -40,9 +39,6 @@ export function AppealsPage() {
         method: 'POST',
         body: JSON.stringify({ targetRecordId, targetType, statement }),
       });
-      if (!isDemo && res.appeal) {
-        await syncAppealToFirestore(res.appeal);
-      }
       setStatement('');
       setMessage(`Appeal ${res.appeal.id} submitted for review.`);
       await loadAppeals();
@@ -65,9 +61,6 @@ export function AppealsPage() {
               : 'Appeal denied after independent evidence confirmation.',
         }),
       });
-      if (!isDemo && res.appeal) {
-        await syncAppealToFirestore(res.appeal);
-      }
       setMessage(`Appeal ${id} marked as ${status}.`);
       await loadAppeals();
     } catch (err) {

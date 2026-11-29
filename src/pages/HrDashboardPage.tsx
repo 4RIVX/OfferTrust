@@ -5,11 +5,10 @@ import { AppShell } from '../components/AppShell';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch } from '../lib/api';
-import { syncConsentRequestToFirestore } from '../lib/firestoreSync';
 import type { ConsentRequest, Offer } from '../shared/types';
 
 export function HrDashboardPage() {
-  const { profile, isDemo } = useAuth();
+  const { profile } = useAuth();
   const [query, setQuery] = useState('');
   const [offers, setOffers] = useState<Offer[]>([]);
   const [loading, setLoading] = useState(true);
@@ -43,7 +42,7 @@ export function HrDashboardPage() {
     setMessage(null);
     setError(null);
     try {
-      const res = await apiFetch<{ consentRequest: ConsentRequest }>('/api/consent/request', {
+      await apiFetch<{ consentRequest: ConsentRequest }>('/api/consent/request', {
         method: 'POST',
         body: JSON.stringify({
           offerId,
@@ -51,9 +50,6 @@ export function HrDashboardPage() {
           expiryHours: 72,
         }),
       });
-      if (!isDemo && res.consentRequest) {
-        await syncConsentRequestToFirestore(res.consentRequest);
-      }
       setMessage('Compensation access request dispatched to candidate.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to request consent.');

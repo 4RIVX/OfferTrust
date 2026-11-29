@@ -1,10 +1,19 @@
 import crypto from 'node:crypto';
 
-const EPHEMERAL_RUNTIME_SECRET = crypto.randomBytes(32).toString('hex');
+const DEV_EPHEMERAL_SECRET = crypto.randomBytes(32).toString('hex');
 
-function getSigningSecret(): string {
-  const configured = process.env.SESSION_SIGNING_SECRET?.trim();
-  return configured && configured.length >= 16 ? configured : EPHEMERAL_RUNTIME_SECRET;
+function resolveSigningSecret(explicitSecret?: string): string | null {
+  const candidate = explicitSecret?.trim() || process.env.SESSION_SIGNING_SECRET?.trim() || '';
+  if (candidate.length >= 32) {
+    return candidate;
+  }
+  if ((process.env.NODE_ENV || '').trim().toLowerCase() === 'production') {
+    return null;
+  }
+  if (candidate.length >= 16) {
+    return candidate;
+  }
+  return DEV_EPHEMERAL_SECRET;
 }
 
 export function sha256Hex(input: Buffer | string): string {
@@ -75,7 +84,18 @@ export interface DemoTokenPayload {
   exp: number;
 }
 
-export function signDemoToken(uid: string, email: string, ttlSeconds = 43200): string {
+export function signDemoToken(
+  uid: string,
+  email: string,
+  ttlSeconds = 43200,
+  explicitSecret?: string,
+): string {
+  const secret = resolveSigningSecret(explicitSecret);
+  if (!secret) {
+    throw new Error(
+      'SESSION_SIGNING_SECRET (minimum 32 characters) is required to sign session tokens in production.',
+    );
+  }
   const payload: DemoTokenPayload = {
     uid,
     email,
@@ -84,18 +104,25 @@ export function signDemoToken(uid: string, email: string, ttlSeconds = 43200): s
   };
   const encodedPayload = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
   const signature = crypto
-    .createHmac('sha256', getSigningSecret())
+    .createHmac('sha256', secret)
     .update(encodedPayload)
     .digest('base64url');
   return `demo.${encodedPayload}.${signature}`;
 }
 
-export function verifyDemoToken(token: string): DemoTokenPayload | null {
+export function verifyDemoToken(
+  token: string,
+  explicitSecret?: string,
+): DemoTokenPayload | null {
+  const secret = resolveSigningSecret(explicitSecret);
+  if (!secret) {
+    return null;
+  }
   const parts = token.split('.');
   if (parts.length !== 3 || parts[0] !== 'demo') return null;
   const [, encodedPayload, providedSig] = parts;
   const expectedSig = crypto
-    .createHmac('sha256', getSigningSecret())
+    .createHmac('sha256', secret)
     .update(encodedPayload)
     .digest('base64url');
 
@@ -105,9 +132,13 @@ export function verifyDemoToken(token: string): DemoTokenPayload | null {
   if (!crypto.timingSafeEqual(providedBuf, expectedBuf)) return null;
 
   try {
-    const parsed = JSON.parse(Buffer.from(encodedPayload, 'base64url').toString('utf8')) as DemoTokenPayload;
+    const parsed = JSON.parse(
+      Buffer.from(encodedPayload, 'base64url').toString('utf8'),
+    ) as DemoTokenPayload;
     if (!parsed.uid || !parsed.email || parsed.isDemo !== true) return null;
-    if (typeof parsed.exp !== 'number' || parsed.exp < Math.floor(Date.now() / 1000)) return null;
+    if (typeof parsed.exp !== 'number' || parsed.exp < Math.floor(Date.now() / 1000)) {
+      return null;
+    }
     return parsed;
   } catch {
     return null;

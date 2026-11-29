@@ -3,11 +3,10 @@ import { AppShell } from '../components/AppShell';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch } from '../lib/api';
-import { syncOrganizationToFirestore } from '../lib/firestoreSync';
 import type { Organization } from '../shared/types';
 
 export function OrganizationVerificationPage() {
-  const { profile, isDemo } = useAuth();
+  const { profile } = useAuth();
   const [orgs, setOrgs] = useState<Organization[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -39,7 +38,7 @@ export function OrganizationVerificationPage() {
     setError(null);
     setMessage(null);
     try {
-      const res = await apiFetch<{ organization: Organization }>('/api/organizations', {
+      await apiFetch<{ organization: Organization }>('/api/organizations', {
         method: 'POST',
         body: JSON.stringify({
           name,
@@ -50,9 +49,6 @@ export function OrganizationVerificationPage() {
           verificationDocSummary: docSummary,
         }),
       });
-      if (!isDemo && res.organization) {
-        await syncOrganizationToFirestore(res.organization);
-      }
       setName('');
       setDomain('');
       setRegNumber('');
@@ -70,16 +66,13 @@ export function OrganizationVerificationPage() {
     setError(null);
     setMessage(null);
     try {
-      const res = await apiFetch<{ organization: Organization }>(
+      await apiFetch<{ organization: Organization }>(
         `/api/organizations/${orgId}/verify`,
         {
           method: 'POST',
           body: JSON.stringify({ decision }),
         },
       );
-      if (!isDemo && res.organization) {
-        await syncOrganizationToFirestore(res.organization);
-      }
       setMessage(`Organization ${orgId} updated to ${decision}.`);
       await loadOrgs();
     } catch (err) {

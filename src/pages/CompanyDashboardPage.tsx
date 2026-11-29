@@ -5,22 +5,11 @@ import { AppShell } from '../components/AppShell';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch } from '../lib/api';
-import {
-  syncOfferToFirestore,
-  syncOrgMemberToFirestore,
-  syncVerificationRequestToFirestore,
-  updateFirestoreFields,
-} from '../lib/firestoreSync';
 import { validateCompensationBreakdown } from '../shared/domain';
-import type {
-  Offer,
-  Organization,
-  OrganizationMember,
-  VerificationRequest,
-} from '../shared/types';
+import type { Offer, Organization, OrganizationMember } from '../shared/types';
 
 export function CompanyDashboardPage() {
-  const { profile, isDemo } = useAuth();
+  const { profile } = useAuth();
   const [orgs, setOrgs] = useState<Organization[]>([]);
   const [members, setMembers] = useState<OrganizationMember[]>([]);
   const [offers, setOffers] = useState<Offer[]>([]);
@@ -78,7 +67,7 @@ export function CompanyDashboardPage() {
     setError(null);
     setMessage(null);
     try {
-      const res = await apiFetch<{ member: OrganizationMember }>('/api/organizations/members', {
+      await apiFetch<{ member: OrganizationMember }>('/api/organizations/members', {
         method: 'POST',
         body: JSON.stringify({
           displayName: hrName,
@@ -88,9 +77,6 @@ export function CompanyDashboardPage() {
           canIssueOffers,
         }),
       });
-      if (!isDemo && res.member) {
-        await syncOrgMemberToFirestore(res.member);
-      }
       setHrName('');
       setHrEmail('');
       setMessage('Authorized HR member added to organization.');
@@ -103,7 +89,7 @@ export function CompanyDashboardPage() {
   const handleToggleMemberStatus = async (member: OrganizationMember) => {
     setError(null);
     try {
-      const res = await apiFetch<{ member: OrganizationMember }>(
+      await apiFetch<{ member: OrganizationMember }>(
         `/api/organizations/members/${member.id}`,
         {
           method: 'PATCH',
@@ -112,12 +98,6 @@ export function CompanyDashboardPage() {
           }),
         },
       );
-      if (!isDemo && res.member) {
-        await updateFirestoreFields('organizationMembers', member.id, {
-          status: res.member.status,
-          updatedAt: res.member.updatedAt,
-        });
-      }
       await loadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update member.');
@@ -131,7 +111,6 @@ export function CompanyDashboardPage() {
     try {
       const res = await apiFetch<{
         offer: Offer;
-        verificationRequest?: VerificationRequest;
       }>('/api/offers', {
         method: 'POST',
         body: JSON.stringify({
@@ -149,12 +128,6 @@ export function CompanyDashboardPage() {
           acknowledgeDiscrepancy: ackDiscrepancy,
         }),
       });
-      if (!isDemo) {
-        await syncOfferToFirestore(res.offer);
-        if (res.verificationRequest) {
-          await syncVerificationRequestToFirestore(res.verificationRequest);
-        }
-      }
       setCandidateName('');
       setJobTitle('');
       setJobLocation('');

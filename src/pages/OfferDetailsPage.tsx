@@ -5,11 +5,6 @@ import { AppShell } from '../components/AppShell';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch, downloadPrivateDocument } from '../lib/api';
-import {
-  syncConsentRequestToFirestore,
-  syncVerificationEventToFirestore,
-  updateFirestoreFields,
-} from '../lib/firestoreSync';
 import type {
   ConsentRequest,
   Offer,
@@ -34,7 +29,7 @@ interface OfferDetailResponse {
 
 export function OfferDetailsPage() {
   const { id } = useParams<{ id: string }>();
-  const { profile, isDemo } = useAuth();
+  const { profile } = useAuth();
   const [data, setData] = useState<OfferDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -74,16 +69,10 @@ export function OfferDetailsPage() {
     setActionMessage(null);
     setError(null);
     try {
-      const res = await apiFetch<{ offer: Offer }>(`/api/offers/${id}/status`, {
+      await apiFetch<{ offer: Offer }>(`/api/offers/${id}/status`, {
         method: 'PATCH',
         body: JSON.stringify({ offerStatus }),
       });
-      if (!isDemo) {
-        await updateFirestoreFields('offers', id, {
-          offerStatus: res.offer.offerStatus,
-          updatedAt: res.offer.updatedAt,
-        });
-      }
       setActionMessage(`Offer lifecycle updated to ${offerStatus}.`);
       await loadOffer();
     } catch (err) {
@@ -97,21 +86,13 @@ export function OfferDetailsPage() {
     setError(null);
     setActionMessage(null);
     try {
-      const res = await apiFetch<{ offer: Offer; event: VerificationEvent }>(
+      await apiFetch<{ offer: Offer; event: VerificationEvent }>(
         `/api/offers/${id}/verify`,
         {
           method: 'POST',
           body: JSON.stringify({ decision, reason: decisionReason }),
         },
       );
-      if (!isDemo) {
-        await updateFirestoreFields('offers', id, {
-          verificationStatus: res.offer.verificationStatus,
-          rejectionReason: res.offer.rejectionReason ?? '',
-          updatedAt: res.offer.updatedAt,
-        });
-        await syncVerificationEventToFirestore(res.event);
-      }
       setDecisionReason('');
       setActionMessage(`Verification decision (${decision}) recorded.`);
       await loadOffer();
@@ -125,7 +106,7 @@ export function OfferDetailsPage() {
     setError(null);
     setActionMessage(null);
     try {
-      const res = await apiFetch<{ consentRequest: ConsentRequest }>('/api/consent/request', {
+      await apiFetch<{ consentRequest: ConsentRequest }>('/api/consent/request', {
         method: 'POST',
         body: JSON.stringify({
           offerId: id,
@@ -133,9 +114,6 @@ export function OfferDetailsPage() {
           expiryHours: 72,
         }),
       });
-      if (!isDemo && res.consentRequest) {
-        await syncConsentRequestToFirestore(res.consentRequest);
-      }
       setActionMessage('Compensation access request sent to the candidate.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to request compensation consent.');

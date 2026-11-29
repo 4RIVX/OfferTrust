@@ -31,6 +31,7 @@ export const VERIFICATION_STATUSES = {
   VERIFIED: 'VERIFIED',
   REJECTED: 'REJECTED',
   EXPIRED: 'EXPIRED',
+  SUSPENDED: 'SUSPENDED',
 } as const;
 export type VerificationStatus = (typeof VERIFICATION_STATUSES)[keyof typeof VERIFICATION_STATUSES];
 
@@ -355,29 +356,44 @@ export interface AnalyticsOverview {
   rejectedOffers: number;
   duplicateDetections: number;
   activeInvestigations: number;
-  averageVerificationHours: number;
+  averageVerificationHours: number | null;
+  decidedOfferCount?: number;
 }
 
 export interface RoleCompensationAggregate {
   roleTitle: string;
+  currency: string;
   offerCount: number;
-  averageCtc: number;
-  medianCtc: number;
-  averageFixed: number;
-  averageVariable: number;
+  suppressed: boolean;
+  averageCtc: number | null;
+  medianCtc: number | null;
+  averageFixed: number | null;
+  averageVariable: number | null;
 }
 
 export interface CompanyCompensationAggregate {
   companyName: string;
+  currency: string;
   offerCount: number;
-  averageCtc: number;
+  suppressed: boolean;
+  averageCtc: number | null;
+}
+
+export interface CurrencyDistributionAggregate {
+  currency: string;
+  offerCount: number;
+  suppressed: boolean;
+  distributionBuckets: Array<{ label: string; count: number }>;
+  fixedVsVariableRatio: { fixedPercent: number | null; variablePercent: number | null };
 }
 
 export interface CompensationAnalytics {
   byRole: RoleCompensationAggregate[];
   byCompany: CompanyCompensationAggregate[];
+  byCurrency: CurrencyDistributionAggregate[];
   distributionBuckets: Array<{ label: string; count: number }>;
-  fixedVsVariableRatio: { fixedPercent: number; variablePercent: number };
+  fixedVsVariableRatio: { fixedPercent: number | null; variablePercent: number | null };
+  privacyCohortThreshold: number;
 }
 
 export interface ApiErrorBody {

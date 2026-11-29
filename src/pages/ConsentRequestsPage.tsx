@@ -5,11 +5,10 @@ import { AppShell } from '../components/AppShell';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch } from '../lib/api';
-import { updateFirestoreFields } from '../lib/firestoreSync';
 import type { ConsentRequest } from '../shared/types';
 
 export function ConsentRequestsPage() {
-  const { profile, isDemo } = useAuth();
+  const { profile } = useAuth();
   const [requests, setRequests] = useState<ConsentRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState<string | null>(null);
@@ -37,16 +36,10 @@ export function ConsentRequestsPage() {
     setMessage(null);
     setError(null);
     try {
-      const res = await apiFetch<{ consentRequest: ConsentRequest }>(
+      await apiFetch<{ consentRequest: ConsentRequest }>(
         `/api/consent/${id}/${action}`,
         { method: 'POST' },
       );
-      if (!isDemo && res.consentRequest) {
-        await updateFirestoreFields('consentRequests', id, {
-          status: res.consentRequest.status,
-          revokedAt: res.consentRequest.revokedAt,
-        });
-      }
       setMessage(
         action === 'revoke'
           ? 'Compensation access revoked immediately. Future queries are now blocked.'

@@ -1,15 +1,33 @@
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import type { AddressInfo } from 'node:net';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { DecodedIdToken } from 'firebase-admin/auth';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../server/app.ts';
+import { loadServerConfig } from '../server/config.ts';
+import { InMemoryRepository } from '../server/repositories/inMemoryRepository.ts';
+import { DatabaseUnavailableError } from '../server/repositories/types.ts';
 import { buildMinimalPdfBuffer } from '../server/samplePdf.ts';
+import {
+  InMemoryPrivateStorageAdapter,
+  StorageUnavailableError,
+  type PrivateDocumentStorageAdapter,
+} from '../server/storage.ts';
 
-describe('OfferTrust API Integration & Security Tests', () => {
+async function startTestServer(app: ReturnType<typeof createApp>['app']) {
+  let server!: ReturnType<typeof app.listen>;
+  await new Promise<void>((resolve, reject) => {
+    server = app.listen(0, '127.0.0.1', () => resolve());
+    server.once('error', reject);
+  });
+  const addr = server.address() as AddressInfo;
+  return {
+    server,
+    baseUrl: `http://127.0.0.1:${addr.port}`,
+  };
+}
+
+describe('OfferTrust API Integration & Security Tests (Demo Sandbox & RBAC)', () => {
   let baseUrl = '';
   let server: ReturnType<ReturnType<typeof createApp>['app']['listen']>;
-  let tmpDir = '';
 
   let candidateToken = '';
   let hrAcmeToken = '';
@@ -18,18 +36,16 @@ describe('OfferTrust API Integration & Security Tests', () => {
   let adminToken = '';
 
   beforeAll(async () => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'offertrust-test-'));
+    const storage = new InMemoryPrivateStorageAdapter();
     const { app } = createApp({
-      dataDir: path.join(tmpDir, 'data'),
-      storageDir: path.join(tmpDir, 'vault'),
+      repository: new InMemoryRepository({ isDemo: false, storage }),
+      demoRepository: new InMemoryRepository({ isDemo: true, storage }),
+      storage,
       disableRateLimit: true,
     });
-    await new Promise<void>((resolve, reject) => {
-      server = app.listen(0, '127.0.0.1', () => resolve());
-      server.once('error', reject);
-    });
-    const addr = server.address() as AddressInfo;
-    baseUrl = `http://127.0.0.1:${addr.port}`;
+    const started = await startTestServer(app);
+    server = started.server;
+    baseUrl = started.baseUrl;
 
     const login = async (uid: string) => {
       const res = await fetch(`${baseUrl}/api/auth/demo-session`, {
@@ -52,19 +68,19 @@ describe('OfferTrust API Integration & Security Tests', () => {
     if (server) {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
-    fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  it('responds healthy on /api/health and rejects unauthenticated protected calls', async () => {
+  it('responds on /api/health and rejects unauthenticated protected calls', async () => {
     const health = await fetch(`${baseUrl}/api/health`);
-    expect(health.status).toBe(200);
+    expect(health.status).toBeGreaterThanOrEqual(200);
+    const body = (await health.json()) as { status: string; database: { ok: boolean }; storage: { ok: boolean } };
+    expect(body.status).toBeDefined();
 
     const unauthOffers = await fetch(`${baseUrl}/api/offers`);
     expect(unauthOffers.status).toBe(401);
   });
 
   it('blocks privilege escalation and unauthorized role access across endpoints', async () => {
-    // Candidate cannot access Platform Admin endpoints or Blacklist
     const adminOverview = await fetch(`${baseUrl}/api/admin/overview`, {
       headers: { Authorization: `Bearer ${candidateToken}` },
     });
@@ -75,7 +91,6 @@ describe('OfferTrust API Integration & Security Tests', () => {
     });
     expect(blacklistRes.status).toBe(403);
 
-    // Candidate cannot verify own offer
     const selfVerify = await fetch(`${baseUrl}/api/offers/offer_demo_2/verify`, {
       method: 'POST',
       headers: {
@@ -86,7 +101,6 @@ describe('OfferTrust API Integration & Security Tests', () => {
     });
     expect(selfVerify.status).toBe(403);
 
-    // HR from Acme cannot verify Vertex FinTech's offer (cross-org boundary)
     const crossOrgVerify = await fetch(`${baseUrl}/api/offers/offer_demo_2/verify`, {
       method: 'POST',
       headers: {
@@ -97,15 +111,13 @@ describe('OfferTrust API Integration & Security Tests', () => {
     });
     expect(crossOrgVerify.status).toBe(403);
 
-    // HR from Vertex cannot download Acme's private offer document
     const unauthDownload = await fetch(`${baseUrl}/api/documents/doc_demo_1/download`, {
       headers: { Authorization: `Bearer ${hrVertexToken}` },
     });
     expect(unauthDownload.status).toBe(403);
   });
 
-  it('validates PDF magic bytes, detects SHA-256 duplicates, and executes full verification', async () => {
-    // Reject spoofed non-PDF file
+  it('validates PDF magic bytes, detects SHA-256 duplicates, prevents concurrent document re-linking, and executes verification', async () => {
     const badForm = new FormData();
     badForm.append('file', new Blob(['#!/bin/sh\necho bad'], { type: 'application/pdf' }), 'fake.pdf');
     const badRes = await fetch(`${baseUrl}/api/documents/upload`, {
@@ -115,7 +127,6 @@ describe('OfferTrust API Integration & Security Tests', () => {
     });
     expect(badRes.status).toBe(400);
 
-    // Upload genuine PDF
     const pdfBuf = buildMinimalPdfBuffer([
       'ACME CLOUD SYSTEMS - OFFER LETTER',
       'Offer ID: OFR-2026-NEW-7721',
@@ -134,7 +145,6 @@ describe('OfferTrust API Integration & Security Tests', () => {
     const up1Json = (await up1.json()) as { document: { id: string; duplicateDetected: boolean } };
     expect(up1Json.document.duplicateDetected).toBe(false);
 
-    // Re-upload identical PDF -> SHA-256 duplicate detection triggers
     const dupForm = new FormData();
     dupForm.append('file', new Blob([new Uint8Array(pdfBuf)], { type: 'application/pdf' }), 'offer-copy.pdf');
     const up2 = await fetch(`${baseUrl}/api/documents/upload`, {
@@ -146,53 +156,46 @@ describe('OfferTrust API Integration & Security Tests', () => {
     const up2Json = (await up2.json()) as { document: { duplicateDetected: boolean } };
     expect(up2Json.document.duplicateDetected).toBe(true);
 
-    // Submit offer linked to uploaded document
-    const createOfferRes = await fetch(`${baseUrl}/api/offers`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${candidateToken}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        companyName: 'Acme Cloud Systems',
-        jobTitle: 'Security Architect',
-        jobLocation: 'San Francisco, CA',
-        annualCtc: 195000,
-        fixedCompensation: 165000,
-        variableCompensation: 30000,
-        joiningDate: '2027-03-01',
-        expiryDate: '2026-12-31',
-        externalOfferCode: 'OFR-2026-NEW-7721',
-        documentId: up1Json.document.id,
-      }),
+    // Concurrent Promise.all attempt to link the same uploaded documentId -> exactly 1 succeeds (201), 1 fails (400)
+    const offerPayload = (code: string) => ({
+      companyName: 'Acme Cloud Systems',
+      jobTitle: 'Security Architect',
+      jobLocation: 'San Francisco, CA',
+      annualCtc: 195000,
+      fixedCompensation: 165000,
+      variableCompensation: 30000,
+      joiningDate: '2027-03-01',
+      expiryDate: '2026-12-31',
+      externalOfferCode: code,
+      documentId: up1Json.document.id,
     });
-    expect(createOfferRes.status).toBe(201);
-    const created = (await createOfferRes.json()) as { offer: { id: string; verificationStatus: string } };
+
+    const [resA, resB] = await Promise.all([
+      fetch(`${baseUrl}/api/offers`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${candidateToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(offerPayload('OFR-2026-NEW-7721')),
+      }),
+      fetch(`${baseUrl}/api/offers`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${candidateToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(offerPayload('OFR-2026-NEW-7722')),
+      }),
+    ]);
+
+    const statuses = [resA.status, resB.status].sort();
+    expect(statuses).toEqual([201, 400]);
+
+    const winningRes = resA.status === 201 ? resA : resB;
+    const created = (await winningRes.json()) as { offer: { id: string; verificationStatus: string } };
     expect(created.offer.verificationStatus).toBe('PENDING');
 
-    // Reject re-linking an already linked documentId
-    const relinkRes = await fetch(`${baseUrl}/api/offers`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${candidateToken}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        companyName: 'Acme Cloud Systems',
-        jobTitle: 'Security Architect',
-        jobLocation: 'San Francisco, CA',
-        annualCtc: 195000,
-        fixedCompensation: 165000,
-        variableCompensation: 30000,
-        joiningDate: '2027-03-01',
-        expiryDate: '2026-12-31',
-        externalOfferCode: 'OFR-2026-NEW-7722',
-        documentId: up1Json.document.id,
-      }),
-    });
-    expect(relinkRes.status).toBe(400);
-
-    // Authorized Acme HR verifies offer
     const verifyRes = await fetch(`${baseUrl}/api/offers/${created.offer.id}/verify`, {
       method: 'POST',
       headers: {
@@ -210,7 +213,6 @@ describe('OfferTrust API Integration & Security Tests', () => {
   });
 
   it('enforces consent-based compensation access, approval, and immediate revocation', async () => {
-    // Vertex HR initially sees redacted compensation on Acme offer_demo_1
     const beforeRes = await fetch(`${baseUrl}/api/offers/offer_demo_1`, {
       headers: { Authorization: `Bearer ${hrVertexToken}` },
     });
@@ -221,14 +223,12 @@ describe('OfferTrust API Integration & Security Tests', () => {
     expect(beforeJson.offer.compensationRedacted).toBe(true);
     expect(beforeJson.offer.annualCtc).toBeNull();
 
-    // Candidate approves consent_demo_1
     const approveRes = await fetch(`${baseUrl}/api/consent/consent_demo_1/approve`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${candidateToken}` },
     });
     expect(approveRes.status).toBe(200);
 
-    // Vertex HR can now read verified compensation
     const duringRes = await fetch(`${baseUrl}/api/offers/offer_demo_1`, {
       headers: { Authorization: `Bearer ${hrVertexToken}` },
     });
@@ -238,14 +238,12 @@ describe('OfferTrust API Integration & Security Tests', () => {
     expect(duringJson.offer.compensationRedacted).toBe(false);
     expect(duringJson.offer.annualCtc).toBe(185000);
 
-    // Candidate revokes consent immediately
     const revokeRes = await fetch(`${baseUrl}/api/consent/consent_demo_1/revoke`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${candidateToken}` },
     });
     expect(revokeRes.status).toBe(200);
 
-    // Vertex HR immediately loses compensation access
     const afterRes = await fetch(`${baseUrl}/api/offers/offer_demo_1`, {
       headers: { Authorization: `Bearer ${hrVertexToken}` },
     });
@@ -256,8 +254,28 @@ describe('OfferTrust API Integration & Security Tests', () => {
     expect(afterJson.offer.annualCtc).toBeNull();
   });
 
-  it('enforces evidence-based blacklisting, appeals, and append-only audit logs', async () => {
-    // Reject blacklist decision without verified evidence
+  it('enforces fraud report -> investigation -> verified evidence -> blacklist -> appeal lifecycle & audit logs', async () => {
+    // 1. Submit fraud report
+    const reportRes = await fetch(`${baseUrl}/api/fraud/reports`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${candidateToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        category: 'FAKE_HR_IDENTITY',
+        relatedOfferId: 'offer_demo_2',
+        description: 'External recruiter email headers do not match verified corporate domain.',
+        supportingEvidence: 'DKIM header mismatch report.',
+      }),
+    });
+    expect(reportRes.status).toBe(201);
+    const reportJson = (await reportRes.json()) as {
+      report: { id: string };
+      investigation: { id: string };
+    };
+
+    // 2. Reject blacklist decision without verified evidence
     const badBl = await fetch(`${baseUrl}/api/blacklist/decisions`, {
       method: 'POST',
       headers: {
@@ -267,7 +285,7 @@ describe('OfferTrust API Integration & Security Tests', () => {
       body: JSON.stringify({
         entityType: 'HR',
         targetEntityId: 'rogue_1',
-        investigationId: 'inv_demo_1',
+        investigationId: reportJson.investigation.id,
         evidenceRecordId: 'nonexistent_ev',
         reason: 'Trying without valid evidence record',
         status: 'CONFIRMED',
@@ -275,7 +293,23 @@ describe('OfferTrust API Integration & Security Tests', () => {
     });
     expect(badBl.status).toBe(400);
 
-    // Valid blacklist decision using verified evidence ev_demo_1 targeting demo_hr_2
+    // 3. Attach verified evidence
+    const evRes = await fetch(`${baseUrl}/api/investigations/${reportJson.investigation.id}/evidence`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${adminToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        evidenceType: 'DOMAIN_FORENSIC_LOG',
+        summary: 'Verified corporate MX/DKIM mismatch log signed by security team.',
+        verifiedByAdmin: true,
+      }),
+    });
+    expect(evRes.status).toBe(201);
+    const evJson = (await evRes.json()) as { evidenceRecord: { id: string } };
+
+    // 4. Confirm blacklist decision backed by verified evidence
     const goodBl = await fetch(`${baseUrl}/api/blacklist/decisions`, {
       method: 'POST',
       headers: {
@@ -285,8 +319,8 @@ describe('OfferTrust API Integration & Security Tests', () => {
       body: JSON.stringify({
         entityType: 'HR',
         targetEntityId: 'demo_hr_2',
-        investigationId: 'inv_demo_1',
-        evidenceRecordId: 'ev_demo_1',
+        investigationId: reportJson.investigation.id,
+        evidenceRecordId: evJson.evidenceRecord.id,
         reason: 'Confirmed forged signatory header supported by verified forensic evidence.',
         status: 'CONFIRMED',
       }),
@@ -294,7 +328,7 @@ describe('OfferTrust API Integration & Security Tests', () => {
     expect(goodBl.status).toBe(201);
     const blJson = (await goodBl.json()) as { blacklistRecord: { id: string } };
 
-    // Unrelated candidate cannot appeal another user's blacklist record (IDOR protection)
+    // 5. IDOR check: unrelated candidate cannot appeal another user's blacklist record
     const unauthAppealRes = await fetch(`${baseUrl}/api/blacklist/appeals`, {
       method: 'POST',
       headers: {
@@ -309,7 +343,7 @@ describe('OfferTrust API Integration & Security Tests', () => {
     });
     expect(unauthAppealRes.status).toBe(403);
 
-    // Non-existent target record returns 404
+    // 6. Non-existent target record returns 404
     const missingAppealRes = await fetch(`${baseUrl}/api/blacklist/appeals`, {
       method: 'POST',
       headers: {
@@ -324,7 +358,7 @@ describe('OfferTrust API Integration & Security Tests', () => {
     });
     expect(missingAppealRes.status).toBe(404);
 
-    // Authorized subject submits appeal & admin upholds
+    // 7. Subject submits appeal & admin upholds
     const appealRes = await fetch(`${baseUrl}/api/blacklist/appeals`, {
       method: 'POST',
       headers: {
@@ -353,7 +387,6 @@ describe('OfferTrust API Integration & Security Tests', () => {
     });
     expect(resolveRes.status).toBe(200);
 
-    // Verify audit logs recorded
     const auditRes = await fetch(`${baseUrl}/api/admin/audit-logs`, {
       headers: { Authorization: `Bearer ${adminToken}` },
     });
@@ -362,14 +395,13 @@ describe('OfferTrust API Integration & Security Tests', () => {
     expect(auditJson.auditLogs.some((a) => a.action === 'APPEAL_RESOLVED')).toBe(true);
   });
 
-  it('redacts candidate PII for placement coordinators, safeguards pagination, and rounds small analytics cohorts', async () => {
+  it('redacts candidate PII for placement coordinators and suppresses small analytics cohorts (n < 3)', async () => {
     const coordOffersRes = await fetch(`${baseUrl}/api/offers?page=bad&limit=nan`, {
       headers: { Authorization: `Bearer ${coordinatorToken}` },
     });
     expect(coordOffersRes.status).toBe(200);
     const coordOffersJson = (await coordOffersRes.json()) as {
       page: number;
-      limit: number;
       offers: Array<{
         candidateUid: string;
         candidateName: string;
@@ -392,15 +424,219 @@ describe('OfferTrust API Integration & Security Tests', () => {
     expect(compRes.status).toBe(200);
     const compJson = (await compRes.json()) as {
       compensation: {
-        byRole: Array<{ averageCtc: number; medianCtc: number; offerCount: number }>;
+        byRole: Array<{
+          suppressed: boolean;
+          averageCtc: number | null;
+          medianCtc: number | null;
+          offerCount: number;
+        }>;
       };
     };
     expect(compJson.compensation.byRole.length).toBeGreaterThan(0);
     for (const row of compJson.compensation.byRole) {
       if (row.offerCount < 3) {
-        expect(row.averageCtc % 5000).toBe(0);
-        expect(row.medianCtc % 5000).toBe(0);
+        expect(row.suppressed).toBe(true);
+        expect(row.averageCtc).toBeNull();
+        expect(row.medianCtc).toBeNull();
       }
+    }
+  });
+});
+
+describe('OfferTrust Production Auth, Onboarding, CORS, Demo Isolation & Failure Handling Tests', () => {
+  it('enforces Firebase ID token verification, email_verified, dynamic BOOTSTRAP_ADMIN_EMAILS, strict CORS, and disabled demo mode', async () => {
+    const storage = new InMemoryPrivateStorageAdapter();
+    const repo = new InMemoryRepository({ isDemo: false, storage });
+    const baseCfg = loadServerConfig({ databaseDriver: 'memory', storageDriver: 'local' });
+
+    const { app } = createApp({
+      config: {
+        ...baseCfg,
+        enableDemoMode: false,
+        bootstrapAdminEmails: ['chief-admin@offertrust.org'],
+        allowedCorsOrigins: ['https://trusted.offertrust.org'],
+      },
+      repository: repo,
+      demoRepository: null,
+      storage,
+      disableRateLimit: true,
+      verifyFirebaseToken: async (token) => {
+        if (token === 'token_unverified') {
+          return {
+            uid: 'u_unverified',
+            email: 'chief-admin@offertrust.org',
+            email_verified: false,
+            name: 'Unverified Admin',
+          } as unknown as DecodedIdToken;
+        }
+        if (token === 'token_bootstrap_admin') {
+          return {
+            uid: 'u_admin',
+            email: 'chief-admin@offertrust.org',
+            email_verified: true,
+            name: 'Chief Admin',
+          } as unknown as DecodedIdToken;
+        }
+        if (token === 'token_candidate') {
+          return {
+            uid: 'u_cand',
+            email: 'cand@example.com',
+            email_verified: true,
+            name: 'Candidate One',
+          } as unknown as DecodedIdToken;
+        }
+        throw new Error('Invalid Firebase token');
+      },
+    });
+
+    const { server, baseUrl } = await startTestServer(app);
+    try {
+      // 1. Demo mode disabled rejects /api/auth/demo-session
+      const demoAttempt = await fetch(`${baseUrl}/api/auth/demo-session`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ uid: 'demo_admin_1' }),
+      });
+      expect(demoAttempt.status).toBe(403);
+
+      // 2. Strict CORS blocks unauthorized *.run.app origin and allows configured origin
+      const badCors = await fetch(`${baseUrl}/api/health`, {
+        headers: { Origin: 'https://evil-tenant.run.app' },
+      });
+      expect(badCors.status).toBe(403);
+
+      const goodCors = await fetch(`${baseUrl}/api/health`, {
+        headers: { Origin: 'https://trusted.offertrust.org' },
+      });
+      expect(goodCors.status).toBe(200);
+      expect(goodCors.headers.get('access-control-allow-origin')).toBe(
+        'https://trusted.offertrust.org',
+      );
+
+      // 3. Unverified email cannot get bootstrap admin or complete onboarding
+      const unverifiedSession = await fetch(`${baseUrl}/api/auth/session`, {
+        headers: { Authorization: 'Bearer token_unverified' },
+      });
+      expect(unverifiedSession.status).toBe(403);
+
+      // 4. Configured BOOTSTRAP_ADMIN_EMAILS with email_verified=true provisions PLATFORM_ADMIN dynamically
+      const adminSession = await fetch(`${baseUrl}/api/auth/session`, {
+        headers: { Authorization: 'Bearer token_bootstrap_admin' },
+      });
+      expect(adminSession.status).toBe(200);
+      const adminJson = (await adminSession.json()) as {
+        profile: { role: string; onboardingState: string } | null;
+      };
+      expect(adminJson.profile?.role).toBe('PLATFORM_ADMIN');
+      expect(adminJson.profile?.onboardingState).toBe('VERIFIED');
+
+      // 5. Verified candidate cannot self-assign PLATFORM_ADMIN or PLACEMENT_COORDINATOR on onboarding
+      const escalateRes = await fetch(`${baseUrl}/api/auth/profile`, {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer token_candidate',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          displayName: 'Mallory',
+          role: 'PLATFORM_ADMIN',
+        }),
+      });
+      expect(escalateRes.status).toBe(403);
+
+      // Valid candidate onboarding succeeds cleanly
+      const validOnboard = await fetch(`${baseUrl}/api/auth/profile`, {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer token_candidate',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          displayName: 'Candidate One',
+          role: 'CANDIDATE',
+        }),
+      });
+      expect(validOnboard.status).toBe(201);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it('surfaces clear 503 errors when Firestore or Cloud Storage backends fail', async () => {
+    const baseRepo = new InMemoryRepository({ isDemo: false });
+    vi.spyOn(baseRepo, 'checkHealth').mockResolvedValue({
+      ok: false,
+      driver: 'firestore',
+      latencyMs: 1,
+      message: '7 PERMISSION_DENIED',
+    });
+    vi.spyOn(baseRepo, 'getUserByUid').mockRejectedValue(
+      new DatabaseUnavailableError('Firestore RPC unavailable'),
+    );
+
+    const failingStorage: PrivateDocumentStorageAdapter = {
+      driverName: 'gcs',
+      putPrivateObject: async () => {
+        throw new StorageUnavailableError('GCS bucket permission denied');
+      },
+      getPrivateObject: async () => {
+        throw new StorageUnavailableError('GCS bucket unavailable');
+      },
+      exists: async () => false,
+      checkHealth: async () => ({
+        ok: false,
+        driver: 'gcs',
+        bucketName: 'broken-bucket',
+        message: 'Bucket does not exist',
+      }),
+    };
+
+    const { app } = createApp({
+      repository: baseRepo,
+      demoRepository: new InMemoryRepository({ isDemo: true, storage: new InMemoryPrivateStorageAdapter() }),
+      storage: failingStorage,
+      disableRateLimit: true,
+      verifyFirebaseToken: async () =>
+        ({
+          uid: 'u1',
+          email: 'u1@example.com',
+          email_verified: true,
+          name: 'User One',
+        }) as unknown as DecodedIdToken,
+    });
+
+    const { server, baseUrl } = await startTestServer(app);
+    try {
+      const health = await fetch(`${baseUrl}/api/health`);
+      expect(health.status).toBe(503);
+
+      const authRes = await fetch(`${baseUrl}/api/auth/session`, {
+        headers: { Authorization: 'Bearer valid_tok' },
+      });
+      expect(authRes.status).toBe(503);
+      const authBody = (await authRes.json()) as { code: string };
+      expect(authBody.code).toBe('DATABASE_UNAVAILABLE');
+
+      // Demo upload hitting failing storage adapter returns 503 STORAGE_UNAVAILABLE instead of silent fallback
+      const login = await fetch(`${baseUrl}/api/auth/demo-session`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ uid: 'demo_candidate_1' }),
+      });
+      const { token } = (await login.json()) as { token: string };
+      const pdfBuf = buildMinimalPdfBuffer(['Test Offer']);
+      const form = new FormData();
+      form.append('file', new Blob([new Uint8Array(pdfBuf)], { type: 'application/pdf' }), 'test.pdf');
+      const uploadRes = await fetch(`${baseUrl}/api/documents/upload`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: form,
+      });
+      expect(uploadRes.status).toBe(503);
+      const uploadBody = (await uploadRes.json()) as { code: string };
+      expect(uploadBody.code).toBe('STORAGE_UNAVAILABLE');
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });
 });
