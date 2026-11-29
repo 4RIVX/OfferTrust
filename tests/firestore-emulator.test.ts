@@ -245,12 +245,12 @@ describe.skipIf(!EMULATOR_HOST)('OfferTrust Real Firestore Emulator Security Rul
 
     try {
       // 1. Onboard candidate on Instance A
-      const onboardRes = await fetch(`${urlA}/api/auth/onboarding`, {
+      const onboardRes = await fetch(`${urlA}/api/auth/profile`, {
         method: 'POST',
         headers: { Authorization: 'Bearer cand_tok', 'Content-Type': 'application/json' },
         body: JSON.stringify({ displayName: 'Emu Candidate', role: 'CANDIDATE' }),
       });
-      expect(onboardRes.status).toBe(200);
+      expect(onboardRes.status).toBe(201);
 
       // 2. Verify persisted profile immediately readable from completely separate Instance B
       const sessionB = await fetch(`${urlB}/api/auth/session`, {
