@@ -7,6 +7,7 @@ import multer from 'multer';
 import { loadServerConfig, validateServerConfig, type ServerConfig } from './config.ts';
 import { createRouteHelpers } from './lib/routeHelpers.ts';
 import { createAuthRouter } from './routes/auth.ts';
+import { createAdminRouter } from './routes/admin.ts';
 import { createAnalyticsRouter } from './routes/analytics.ts';
 import { createAppealsRouter } from './routes/appeals.ts';
 import { createAssistantRouter } from './routes/assistant.ts';
@@ -19,13 +20,7 @@ import { createNotificationsRouter } from './routes/notifications.ts';
 import { createOrganizationsRouter } from './routes/organizations.ts';
 import { createOffersRouter } from './routes/offers.ts';
 import type { RouteDependencies } from './routes/types.ts';
-import {
-  type AuthenticatedRequest,
-  createAuthMiddleware,
-  type FirebaseTokenVerifier,
-  requireProfile,
-  requireRole,
-} from './middleware/auth.ts';
+import { createAuthMiddleware, type FirebaseTokenVerifier } from './middleware/auth.ts';
 import { FirestoreRepository } from './repositories/firestoreRepository.ts';
 import { InMemoryRepository } from './repositories/inMemoryRepository.ts';
 import {
@@ -95,7 +90,6 @@ export function createApp(options: CreateAppOptions = {}) {
     generateSafeId,
     sanitizeText,
   });
-  const { repoFor } = helpers;
   app.set('trust proxy', 1);
   app.use(compression());
 
@@ -267,21 +261,7 @@ export function createApp(options: CreateAppOptions = {}) {
 
   app.use(createAuditLogsRouter(routeDependencies));
 
-  app.get(
-    '/api/admin/overview',
-    authenticate,
-    requireProfile,
-    requireRole('PLATFORM_ADMIN'),
-    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-      try {
-        const repo = repoFor(req.authContext!);
-        const stats = await repo.getAdminOverviewStats();
-        res.json({ stats });
-      } catch (err) {
-        next(err);
-      }
-    },
-  );
+  app.use(createAdminRouter(routeDependencies));
 
   // Centralized error handling middleware
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
