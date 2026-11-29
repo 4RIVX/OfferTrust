@@ -6,7 +6,6 @@ import helmet from 'helmet';
 import multer from 'multer';
 import {
   appealSchema,
-  blacklistDecisionSchema,
   organizationCreateSchema,
   orgMemberSchema,
   resolveAppealSchema,
@@ -17,6 +16,7 @@ import { buildGuidance, type AssistantGuidanceData } from './assistant.ts';
 import { loadServerConfig, validateServerConfig, type ServerConfig } from './config.ts';
 import { createRouteHelpers } from './lib/routeHelpers.ts';
 import { createAuthRouter } from './routes/auth.ts';
+import { createBlacklistRouter } from './routes/blacklist.ts';
 import { createConsentRouter } from './routes/consent.ts';
 import { createDocumentsRouter } from './routes/documents.ts';
 import { createInvestigationsRouter } from './routes/investigations.ts';
@@ -266,98 +266,7 @@ export function createApp(options: CreateAppOptions = {}) {
 
   app.use(createInvestigationsRouter(routeDependencies));
 
-  // Blacklist (strictly restricted — never public!)
-  app.get(
-    '/api/blacklist',
-    authenticate,
-    requireProfile,
-    requireRole('PLATFORM_ADMIN'),
-    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-      try {
-        const repo = repoFor(req.authContext!);
-        const records = await repo.listBlacklistRecords();
-        res.json({ blacklistRecords: records });
-      } catch (err) {
-        next(err);
-      }
-    },
-  );
-
-  app.post(
-    '/api/blacklist/decisions',
-    authenticate,
-    requireProfile,
-    requireRole('PLATFORM_ADMIN'),
-    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-      try {
-        const ctx = req.authContext!;
-        const repo = repoFor(ctx);
-        const profile = ctx.profile!;
-        const parsed = blacklistDecisionSchema.parse(req.body);
-        const now = new Date().toISOString();
-        const blId = generateSafeId('bl');
-
-        // Verify that referenced evidence exists and has been independently verified
-        const bundle = await repo.listInvestigationsBundle();
-        const referencedEvidence = bundle.evidenceRecords.find(
-          (e) => e.id === parsed.evidenceRecordId,
-        );
-        if (!referencedEvidence) {
-          res.status(400).json({
-            error: 'Referenced evidence record does not exist.',
-            code: 'EVIDENCE_NOT_FOUND',
-          });
-          return;
-        }
-        if (!referencedEvidence.verifiedByAdmin) {
-          res.status(400).json({
-            error:
-              'Blacklist decisions require evidence that has been independently verified by an admin. Submit and verify evidence before making a blacklist decision.',
-            code: 'EVIDENCE_NOT_VERIFIED',
-          });
-          return;
-        }
-        if (referencedEvidence.investigationId !== parsed.investigationId) {
-          res.status(400).json({
-            error: 'Evidence record does not belong to the referenced investigation.',
-            code: 'EVIDENCE_INVESTIGATION_MISMATCH',
-          });
-          return;
-        }
-
-        const record = await repo.createBlacklistDecision({
-          record: {
-            id: blId,
-            entityType: parsed.entityType,
-            targetEntityId: parsed.targetEntityId,
-            targetLabel: parsed.targetLabel
-              ? sanitizeText(parsed.targetLabel)
-              : parsed.targetEntityId,
-            investigationId: parsed.investigationId,
-            evidenceRecordId: parsed.evidenceRecordId,
-            reviewerUid: profile.uid,
-            reason: sanitizeText(parsed.reason),
-            status: parsed.status,
-            isDemo: ctx.isDemo,
-            createdAt: now,
-            updatedAt: now,
-          },
-          audit: buildAudit({
-            actorUid: profile.uid,
-            actorRole: profile.role,
-            action: 'BLACKLIST_DECISION_RECORDED',
-            targetEntity: `blacklist:${blId}`,
-            metadataSummary: `Entity=${parsed.entityType}:${parsed.targetEntityId}, Status=${parsed.status}`,
-            isDemo: ctx.isDemo,
-          }),
-        });
-
-        res.status(201).json({ blacklistRecord: record });
-      } catch (err) {
-        next(err);
-      }
-    },
-  );
+  app.use(createBlacklistRouter(routeDependencies));
 
   // Appeals
   app.get(
