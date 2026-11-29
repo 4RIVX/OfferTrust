@@ -89,15 +89,12 @@ export function CompanyDashboardPage() {
   const handleToggleMemberStatus = async (member: OrganizationMember) => {
     setError(null);
     try {
-      await apiFetch<{ member: OrganizationMember }>(
-        `/api/organizations/members/${member.id}`,
-        {
-          method: 'PATCH',
-          body: JSON.stringify({
-            status: member.status === 'ACTIVE' ? 'REVOKED' : 'ACTIVE',
-          }),
-        },
-      );
+      await apiFetch<{ member: OrganizationMember }>(`/api/organizations/members/${member.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          status: member.status === 'ACTIVE' ? 'REVOKED' : 'ACTIVE',
+        }),
+      });
       await loadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update member.');
@@ -144,21 +141,30 @@ export function CompanyDashboardPage() {
     <AppShell title="Company Administration" breadcrumb="Organization / Governance & Issuance">
       <div className="space-y-6">
         {message && (
-          <div role="status" className="p-4 text-sm text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl">
+          <div
+            role="status"
+            className="p-4 text-sm text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl"
+          >
             {message}
           </div>
         )}
         {error && (
-          <div role="alert" className="p-4 text-sm text-red-800 bg-red-50 border border-red-200 rounded-xl">
+          <div
+            role="alert"
+            className="p-4 text-sm text-red-800 bg-red-50 border border-red-200 rounded-xl"
+          >
             {error}
           </div>
         )}
 
         {myOrg && !isOrgVerified && (
-          <div role="status" className="p-4 text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-xl">
-            Organization verification status is <strong>{myOrg.verificationStatus}</strong>. Official
-            offer issuance and verification actions unlock once a Platform Administrator approves
-            your organization verification package.
+          <div
+            role="status"
+            className="p-4 text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-xl"
+          >
+            Organization verification status is <strong>{myOrg.verificationStatus}</strong>.
+            Official offer issuance and verification actions unlock once a Platform Administrator
+            approves your organization verification package.
           </div>
         )}
 
@@ -198,7 +204,10 @@ export function CompanyDashboardPage() {
             <form onSubmit={handleIssueOffer} className="space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="co-cand" className="block text-xs font-medium text-slate-700 mb-1">
+                  <label
+                    htmlFor="co-cand"
+                    className="block text-xs font-medium text-slate-700 mb-1"
+                  >
                     Candidate Name
                   </label>
                   <input
@@ -211,7 +220,10 @@ export function CompanyDashboardPage() {
                   />
                 </div>
                 <div>
-                  <label htmlFor="co-code" className="block text-xs font-medium text-slate-700 mb-1">
+                  <label
+                    htmlFor="co-code"
+                    className="block text-xs font-medium text-slate-700 mb-1"
+                  >
                     Official Offer Code
                   </label>
                   <input
@@ -223,7 +235,10 @@ export function CompanyDashboardPage() {
                   />
                 </div>
                 <div>
-                  <label htmlFor="co-title" className="block text-xs font-medium text-slate-700 mb-1">
+                  <label
+                    htmlFor="co-title"
+                    className="block text-xs font-medium text-slate-700 mb-1"
+                  >
                     Job Title
                   </label>
                   <input
@@ -288,7 +303,10 @@ export function CompanyDashboardPage() {
                 </div>
               </div>
               {compCheck.hasDiscrepancyWarning && (
-                <div role="alert" className="p-3 bg-amber-50 border border-amber-200 rounded-lg space-y-2">
+                <div
+                  role="alert"
+                  className="p-3 bg-amber-50 border border-amber-200 rounded-lg space-y-2"
+                >
                   <p className="text-xs font-medium text-amber-900">{compCheck.warningMessage}</p>
                   <label className="inline-flex items-center gap-2 text-xs text-amber-900">
                     <input
@@ -317,9 +335,15 @@ export function CompanyDashboardPage() {
               Authorized HR Personnel
             </h2>
 
-            <form onSubmit={handleAddHr} className="grid grid-cols-1 sm:grid-cols-2 gap-3 pb-4 border-b border-slate-200">
+            <form
+              onSubmit={handleAddHr}
+              className="grid grid-cols-1 sm:grid-cols-2 gap-3 pb-4 border-b border-slate-200"
+            >
               <div>
-                <label htmlFor="hr-add-name" className="block text-xs font-medium text-slate-700 mb-1">
+                <label
+                  htmlFor="hr-add-name"
+                  className="block text-xs font-medium text-slate-700 mb-1"
+                >
                   HR Name
                 </label>
                 <input
@@ -332,7 +356,10 @@ export function CompanyDashboardPage() {
                 />
               </div>
               <div>
-                <label htmlFor="hr-add-email" className="block text-xs font-medium text-slate-700 mb-1">
+                <label
+                  htmlFor="hr-add-email"
+                  className="block text-xs font-medium text-slate-700 mb-1"
+                >
                   Corporate Email
                 </label>
                 <input
@@ -434,7 +461,10 @@ export function CompanyDashboardPage() {
                       <StatusBadge status={offer.verificationStatus} />
                     </td>
                     <td className="py-3 px-4 text-right">
-                      <Link to={`/offers/${offer.id}`} className="text-xs font-semibold text-slate-900 hover:underline">
+                      <Link
+                        to={`/offers/${offer.id}`}
+                        className="text-xs font-semibold text-slate-900 hover:underline"
+                      >
                         Open
                       </Link>
                     </td>

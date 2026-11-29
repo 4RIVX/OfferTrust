@@ -36,10 +36,9 @@ export function ConsentRequestsPage() {
     setMessage(null);
     setError(null);
     try {
-      await apiFetch<{ consentRequest: ConsentRequest }>(
-        `/api/consent/${id}/${action}`,
-        { method: 'POST' },
-      );
+      await apiFetch<{ consentRequest: ConsentRequest }>(`/api/consent/${id}/${action}`, {
+        method: 'POST',
+      });
       setMessage(
         action === 'revoke'
           ? 'Compensation access revoked immediately. Future queries are now blocked.'
@@ -68,12 +67,18 @@ export function ConsentRequestsPage() {
         </section>
 
         {message && (
-          <div role="status" className="p-4 text-sm text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl">
+          <div
+            role="status"
+            className="p-4 text-sm text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl"
+          >
             {message}
           </div>
         )}
         {error && (
-          <div role="alert" className="p-4 text-sm text-red-800 bg-red-50 border border-red-200 rounded-xl">
+          <div
+            role="alert"
+            className="p-4 text-sm text-red-800 bg-red-50 border border-red-200 rounded-xl"
+          >
             {error}
           </div>
         )}
@@ -100,7 +105,8 @@ export function ConsentRequestsPage() {
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2.5">
                       <span className="text-sm font-semibold text-slate-950">
-                        {req.requestingHrName || req.requestingHrUid} ({req.organizationName || req.organizationId})
+                        {req.requestingHrName || req.requestingHrUid} (
+                        {req.organizationName || req.organizationId})
                       </span>
                       <StatusBadge status={req.status} />
                     </div>
@@ -110,7 +116,9 @@ export function ConsentRequestsPage() {
                     </p>
                     <p className="text-xs text-slate-500 font-mono tabular-nums">
                       Offer: {req.offerId} · Expires: {new Date(req.expiresAt).toLocaleString()}
-                      {req.revokedAt ? ` · Revoked: ${new Date(req.revokedAt).toLocaleString()}` : ''}
+                      {req.revokedAt
+                        ? ` · Revoked: ${new Date(req.revokedAt).toLocaleString()}`
+                        : ''}
                     </p>
                   </div>
 

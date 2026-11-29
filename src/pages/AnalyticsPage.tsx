@@ -47,7 +47,10 @@ export function AnalyticsPage() {
   const maxBucket = Math.max(1, ...(comp?.distributionBuckets.map((b) => b.count) || [1]));
 
   return (
-    <AppShell title="Transparency & Compensation Analytics" breadcrumb="Analytics / Anonymized Benchmarks">
+    <AppShell
+      title="Transparency & Compensation Analytics"
+      breadcrumb="Analytics / Anonymized Benchmarks"
+    >
       <div className="space-y-6">
         <p className="text-sm text-slate-600">
           All compensation benchmarks are strictly aggregated and anonymized. Individual candidate
@@ -55,7 +58,10 @@ export function AnalyticsPage() {
         </p>
 
         {error && (
-          <div role="alert" className="p-4 text-sm text-red-800 bg-red-50 border border-red-200 rounded-xl">
+          <div
+            role="alert"
+            className="p-4 text-sm text-red-800 bg-red-50 border border-red-200 rounded-xl"
+          >
             {error}
           </div>
         )}
@@ -203,7 +209,9 @@ export function AnalyticsPage() {
                       ) : (
                         comp.byRole.map((row) => (
                           <tr key={`${row.roleTitle}::${row.currency}`}>
-                            <td className="py-3 px-4 font-medium text-slate-900">{row.roleTitle}</td>
+                            <td className="py-3 px-4 font-medium text-slate-900">
+                              {row.roleTitle}
+                            </td>
                             <td className="py-3 px-4 font-mono text-xs text-slate-600">
                               {row.currency}
                             </td>
@@ -271,7 +279,9 @@ export function AnalyticsPage() {
                                   <div key={b.label}>
                                     <div className="flex justify-between text-xs text-slate-700 mb-1">
                                       <span>{b.label}</span>
-                                      <span className="font-mono tabular-nums">{b.count} offers</span>
+                                      <span className="font-mono tabular-nums">
+                                        {b.count} offers
+                                      </span>
                                     </div>
                                     <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
                                       <div

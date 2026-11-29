@@ -3,10 +3,7 @@ import { getAuth, type DecodedIdToken } from 'firebase-admin/auth';
 import type { UserProfile, UserRole } from '../../src/shared/types.ts';
 import type { ServerConfig } from '../config.ts';
 import { getOrInitFirebaseAdminApp } from '../repositories/firestoreRepository.ts';
-import {
-  DatabaseUnavailableError,
-  type OfferTrustRepository,
-} from '../repositories/types.ts';
+import { DatabaseUnavailableError, type OfferTrustRepository } from '../repositories/types.ts';
 import { generateCorrelationId, generateSafeId, verifyDemoToken } from '../security.ts';
 
 export interface AuthenticatedContext {
@@ -103,7 +100,9 @@ export function createAuthMiddleware(options: AuthMiddlewareOptions) {
     try {
       decoded = await verifyIdTokenFn(token, config.checkRevokedTokens);
     } catch {
-      res.status(401).json({ error: 'Invalid or expired Firebase ID token.', code: 'INVALID_TOKEN' });
+      res
+        .status(401)
+        .json({ error: 'Invalid or expired Firebase ID token.', code: 'INVALID_TOKEN' });
       return;
     }
 
@@ -180,11 +179,7 @@ export function requireVerifiedEmail(
   next();
 }
 
-export function requireProfile(
-  req: AuthenticatedRequest,
-  res: Response,
-  next: NextFunction,
-): void {
+export function requireProfile(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
   if (!req.authContext?.emailVerified) {
     res.status(403).json({
       error: 'A verified email address is required to access OfferTrust.',

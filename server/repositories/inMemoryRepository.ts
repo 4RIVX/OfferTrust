@@ -48,11 +48,13 @@ export class InMemoryRepository implements OfferTrustRepository {
   private readonly storage?: PrivateDocumentStorageAdapter;
   private mutex: Promise<void> = Promise.resolve();
 
-  constructor(options: {
-    isDemo?: boolean;
-    seed?: OfferTrustDatabase;
-    storage?: PrivateDocumentStorageAdapter;
-  } = {}) {
+  constructor(
+    options: {
+      isDemo?: boolean;
+      seed?: OfferTrustDatabase;
+      storage?: PrivateDocumentStorageAdapter;
+    } = {},
+  ) {
     this.isDemoRepository = Boolean(options.isDemo);
     this.storage = options.storage;
     if (options.seed) {
@@ -226,9 +228,7 @@ export class InMemoryRepository implements OfferTrustRepository {
       if (patch.location !== undefined) user.location = patch.location;
       if (patch.headline !== undefined) user.headline = patch.headline;
       user.updatedAt = new Date().toISOString();
-      this.state.auditLogs.unshift(
-        structuredClone({ ...audit, isDemo: this.isDemoRepository }),
-      );
+      this.state.auditLogs.unshift(structuredClone({ ...audit, isDemo: this.isDemoRepository }));
       return structuredClone(user);
     });
   }
@@ -267,10 +267,7 @@ export class InMemoryRepository implements OfferTrustRepository {
               'Suspended organizations cannot re-submit verification without Platform Admin review.',
             );
           }
-          if (
-            existing.adminUid === params.adminUid &&
-            existing.verificationStatus !== 'VERIFIED'
-          ) {
+          if (existing.adminUid === params.adminUid && existing.verificationStatus !== 'VERIFIED') {
             existing.name = params.orgPayload.name;
             existing.domain = params.orgPayload.domain;
             existing.registrationNumber = params.orgPayload.registrationNumber;
@@ -720,9 +717,7 @@ export class InMemoryRepository implements OfferTrustRepository {
             'Verified organization membership is required before reviewing or verifying offers.',
           );
         }
-        const actorOrg = this.state.organizations.find(
-          (o) => o.id === params.actor.organizationId,
-        );
+        const actorOrg = this.state.organizations.find((o) => o.id === params.actor.organizationId);
         const member = this.state.organizationMembers.find(
           (m) =>
             m.organizationId === params.actor.organizationId &&
@@ -1202,12 +1197,13 @@ export class InMemoryRepository implements OfferTrustRepository {
   }
 
   async listNotifications(recipientUid: string): Promise<NotificationItem[]> {
-    return structuredClone(
-      this.state.notifications.filter((n) => n.recipientUid === recipientUid),
-    );
+    return structuredClone(this.state.notifications.filter((n) => n.recipientUid === recipientUid));
   }
 
-  async markNotificationRead(notifId: string, recipientUid: string): Promise<NotificationItem | null> {
+  async markNotificationRead(
+    notifId: string,
+    recipientUid: string,
+  ): Promise<NotificationItem | null> {
     return this.runTx(() => {
       const notif = this.state.notifications.find(
         (n) => n.id === notifId && n.recipientUid === recipientUid,
@@ -1220,9 +1216,7 @@ export class InMemoryRepository implements OfferTrustRepository {
 
   async appendAuditLog(audit: AuditLog): Promise<void> {
     await this.runTx(() => {
-      this.state.auditLogs.unshift(
-        structuredClone({ ...audit, isDemo: this.isDemoRepository }),
-      );
+      this.state.auditLogs.unshift(structuredClone({ ...audit, isDemo: this.isDemoRepository }));
     });
   }
 

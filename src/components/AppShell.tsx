@@ -147,9 +147,7 @@ export function AppShell({
   const [switchingDemo, setSwitchingDemo] = useState(false);
   const [switchError, setSwitchError] = useState<string | null>(null);
 
-  const visibleNav = profile
-    ? NAV_ITEMS.filter((item) => item.roles.includes(profile.role))
-    : [];
+  const visibleNav = profile ? NAV_ITEMS.filter((item) => item.roles.includes(profile.role)) : [];
 
   const handleDemoSwitch = async (uid: string) => {
     setSwitchError(null);
@@ -179,7 +177,10 @@ export function AppShell({
           </Link>
         </div>
 
-        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto" aria-label="Workspace navigation">
+        <nav
+          className="flex-1 px-3 py-4 space-y-1 overflow-y-auto"
+          aria-label="Workspace navigation"
+        >
           {visibleNav.map((item) => {
             const active = location.pathname === item.to;
             const Icon = item.icon;
@@ -228,9 +229,7 @@ export function AppShell({
           <div className="flex items-center justify-between gap-2 pt-1">
             <div className="min-w-0">
               <p className="text-sm font-medium text-white truncate">{profile?.displayName}</p>
-              <p className="text-xs text-slate-300 truncate">
-                {profile?.role.replace(/_/g, ' ')}
-              </p>
+              <p className="text-xs text-slate-300 truncate">{profile?.role.replace(/_/g, ' ')}</p>
             </div>
             <button
               type="button"
@@ -347,10 +346,11 @@ export function AppShell({
               <Menu className="w-5 h-5" aria-hidden="true" />
             </button>
             <div className="min-w-0">
-              {breadcrumb && (
-                <p className="text-xs text-slate-500 truncate">{breadcrumb}</p>
-              )}
-              <h1 tabIndex={-1} className="text-lg sm:text-xl font-semibold text-slate-900 truncate">
+              {breadcrumb && <p className="text-xs text-slate-500 truncate">{breadcrumb}</p>}
+              <h1
+                tabIndex={-1}
+                className="text-lg sm:text-xl font-semibold text-slate-900 truncate"
+              >
                 {title}
               </h1>
             </div>

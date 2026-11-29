@@ -16,22 +16,19 @@ export function HrDashboardPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchOffers = useCallback(
-    async (searchQuery: string) => {
-      setLoading(true);
-      setError(null);
-      try {
-        const qs = searchQuery.trim() ? `?q=${encodeURIComponent(searchQuery.trim())}` : '';
-        const res = await apiFetch<{ offers: Offer[] }>(`/api/offers${qs}`);
-        setOffers(res.offers);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Unable to load HR offers.');
-      } finally {
-        setLoading(false);
-      }
-    },
-    [],
-  );
+  const fetchOffers = useCallback(async (searchQuery: string) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const qs = searchQuery.trim() ? `?q=${encodeURIComponent(searchQuery.trim())}` : '';
+      const res = await apiFetch<{ offers: Offer[] }>(`/api/offers${qs}`);
+      setOffers(res.offers);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load HR offers.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     setQuery('');
@@ -58,7 +55,10 @@ export function HrDashboardPage() {
   };
 
   return (
-    <AppShell title="HR Verification Workspace" breadcrumb={`HR Professional · ${profile?.displayName}`}>
+    <AppShell
+      title="HR Verification Workspace"
+      breadcrumb={`HR Professional · ${profile?.displayName}`}
+    >
       <div className="space-y-6">
         {/* HR Search & Profile Strip */}
         <section className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -110,7 +110,10 @@ export function HrDashboardPage() {
               Search candidate name, offer ID, or company
             </label>
             <div className="relative flex-1 md:w-72">
-              <Search className="w-4 h-4 text-slate-600 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+              <Search
+                className="w-4 h-4 text-slate-600 absolute left-3 top-1/2 -translate-y-1/2"
+                aria-hidden="true"
+              />
               <input
                 id="hr-search-input"
                 type="text"
@@ -130,20 +133,30 @@ export function HrDashboardPage() {
         </section>
 
         {profile && profile.onboardingState !== 'VERIFIED' && (
-          <div role="status" className="p-4 text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-xl">
-            Your HR organization membership is currently <strong>{profile.onboardingState.replace(/_/g, ' ')}</strong>.
-            Offer verification, compensation consent requests, and organization rosters unlock once
-            your Company Admin or Platform Admin activates your membership.
+          <div
+            role="status"
+            className="p-4 text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-xl"
+          >
+            Your HR organization membership is currently{' '}
+            <strong>{profile.onboardingState.replace(/_/g, ' ')}</strong>. Offer verification,
+            compensation consent requests, and organization rosters unlock once your Company Admin
+            or Platform Admin activates your membership.
           </div>
         )}
 
         {message && (
-          <div role="status" className="p-4 text-sm text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl">
+          <div
+            role="status"
+            className="p-4 text-sm text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl"
+          >
             {message}
           </div>
         )}
         {error && (
-          <div role="alert" className="p-4 text-sm text-red-800 bg-red-50 border border-red-200 rounded-xl">
+          <div
+            role="alert"
+            className="p-4 text-sm text-red-800 bg-red-50 border border-red-200 rounded-xl"
+          >
             {error}
           </div>
         )}

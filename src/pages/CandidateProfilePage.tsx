@@ -63,12 +63,18 @@ export function CandidateProfilePage() {
           </div>
 
           {savedMessage && (
-            <div role="status" className="mb-4 p-3 text-sm text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg">
+            <div
+              role="status"
+              className="mb-4 p-3 text-sm text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg"
+            >
               {savedMessage}
             </div>
           )}
           {error && (
-            <div role="alert" className="mb-4 p-3 text-sm text-red-800 bg-red-50 border border-red-200 rounded-lg">
+            <div
+              role="alert"
+              className="mb-4 p-3 text-sm text-red-800 bg-red-50 border border-red-200 rounded-lg"
+            >
               {error}
             </div>
           )}
@@ -102,7 +108,10 @@ export function CandidateProfilePage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label htmlFor="prof-phone" className="block text-sm font-medium text-slate-800 mb-1">
+                <label
+                  htmlFor="prof-phone"
+                  className="block text-sm font-medium text-slate-800 mb-1"
+                >
                   Phone
                 </label>
                 <input
@@ -156,7 +165,10 @@ export function CandidateProfilePage() {
           ) : (
             <div className="space-y-3 max-h-[480px] overflow-y-auto pr-1">
               {auditLogs.map((log) => (
-                <div key={log.id} className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs">
+                <div
+                  key={log.id}
+                  className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs"
+                >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-slate-900">{log.action}</span>
                     <span className="font-mono text-slate-500 tabular-nums">

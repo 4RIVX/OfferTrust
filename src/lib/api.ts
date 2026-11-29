@@ -19,10 +19,7 @@ export function registerTokenGetter(getter: TokenGetter) {
   activeTokenGetter = getter;
 }
 
-export async function apiFetch<T>(
-  path: string,
-  init: RequestInit = {},
-): Promise<T> {
+export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = await activeTokenGetter();
   const headers = new Headers(init.headers);
   if (token) {
@@ -52,7 +49,10 @@ export async function apiFetch<T>(
   return body as T;
 }
 
-export async function downloadPrivateDocument(documentId: string, fallbackFileName = 'offer-letter.pdf') {
+export async function downloadPrivateDocument(
+  documentId: string,
+  fallbackFileName = 'offer-letter.pdf',
+) {
   const token = await activeTokenGetter();
   const response = await fetch(`/api/documents/${encodeURIComponent(documentId)}/download`, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},

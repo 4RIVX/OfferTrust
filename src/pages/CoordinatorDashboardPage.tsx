@@ -45,7 +45,10 @@ export function CoordinatorDashboardPage() {
     <AppShell title="Placement Coordinator Overview" breadcrumb="Placement Integrity / Analytics">
       <div className="space-y-6">
         {error && (
-          <div role="alert" className="p-4 text-sm text-red-800 bg-red-50 border border-red-200 rounded-xl">
+          <div
+            role="alert"
+            className="p-4 text-sm text-red-800 bg-red-50 border border-red-200 rounded-xl"
+          >
             {error}
           </div>
         )}
@@ -85,15 +88,18 @@ export function CoordinatorDashboardPage() {
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <section className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6">
-            <h2 className="text-base font-semibold text-slate-950 mb-4">
-              Participating Companies
-            </h2>
+            <h2 className="text-base font-semibold text-slate-950 mb-4">Participating Companies</h2>
             <div className="space-y-3">
               {orgs.map((org) => (
-                <div key={org.id} className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 last:border-0">
+                <div
+                  key={org.id}
+                  className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 last:border-0"
+                >
                   <div>
                     <p className="text-sm font-medium text-slate-900">{org.name}</p>
-                    <p className="text-xs text-slate-500">{org.industry} · {org.headquarters}</p>
+                    <p className="text-xs text-slate-500">
+                      {org.industry} · {org.headquarters}
+                    </p>
                   </div>
                   <StatusBadge status={org.verificationStatus} />
                 </div>
@@ -106,7 +112,10 @@ export function CoordinatorDashboardPage() {
               <h2 className="text-base font-semibold text-slate-950">
                 Verification Progress (Privacy-Redacted)
               </h2>
-              <Link to="/analytics" className="text-xs font-medium text-slate-900 hover:underline whitespace-nowrap shrink-0">
+              <Link
+                to="/analytics"
+                className="text-xs font-medium text-slate-900 hover:underline whitespace-nowrap shrink-0"
+              >
                 Full Analytics
               </Link>
             </div>

@@ -9,7 +9,9 @@ describe('Firestore Security Rules Structural Invariant Audit', () => {
 
   it('enforces default-deny catch-all and rules_version 2 without hardcoded admin emails', () => {
     expect(rulesText).toContain("rules_version = '2';");
-    expect(rulesText).toContain('match /{document=**} {\n      allow read, write: if false;\n    }');
+    expect(rulesText).toContain(
+      'match /{document=**} {\n      allow read, write: if false;\n    }',
+    );
     expect(rulesText).not.toContain('arivumathi224');
   });
 
@@ -25,16 +27,30 @@ describe('Firestore Security Rules Structural Invariant Audit', () => {
   });
 
   it('locks down all client writes so only the backend Admin SDK writes authoritative records', () => {
-    expect(rulesText).toMatch(/match \/users\/\{userId\}[\s\S]*?allow create, update, delete: if false;/);
-    expect(rulesText).toMatch(/match \/offers\/\{offerId\}[\s\S]*?allow create, update, delete: if false;/);
-    expect(rulesText).toMatch(/match \/consentRequests\/\{consentId\}[\s\S]*?allow create, update, delete: if false;/);
-    expect(rulesText).toMatch(/match \/auditLogs\/\{auditId\}[\s\S]*?allow create, update, delete: if false;/);
+    expect(rulesText).toMatch(
+      /match \/users\/\{userId\}[\s\S]*?allow create, update, delete: if false;/,
+    );
+    expect(rulesText).toMatch(
+      /match \/offers\/\{offerId\}[\s\S]*?allow create, update, delete: if false;/,
+    );
+    expect(rulesText).toMatch(
+      /match \/consentRequests\/\{consentId\}[\s\S]*?allow create, update, delete: if false;/,
+    );
+    expect(rulesText).toMatch(
+      /match \/auditLogs\/\{auditId\}[\s\S]*?allow create, update, delete: if false;/,
+    );
   });
 
   it('restricts blacklist, investigations, and evidence to verified platform admins', () => {
-    expect(rulesText).toMatch(/match \/blacklistRecords\/\{blId\}[\s\S]*?allow get, list: if isPlatformAdmin\(\);/);
-    expect(rulesText).toMatch(/match \/investigations\/\{invId\}[\s\S]*?allow get, list: if isPlatformAdmin\(\);/);
-    expect(rulesText).toMatch(/match \/evidenceRecords\/\{evId\}[\s\S]*?allow get, list: if isPlatformAdmin\(\);/);
+    expect(rulesText).toMatch(
+      /match \/blacklistRecords\/\{blId\}[\s\S]*?allow get, list: if isPlatformAdmin\(\);/,
+    );
+    expect(rulesText).toMatch(
+      /match \/investigations\/\{invId\}[\s\S]*?allow get, list: if isPlatformAdmin\(\);/,
+    );
+    expect(rulesText).toMatch(
+      /match \/evidenceRecords\/\{evId\}[\s\S]*?allow get, list: if isPlatformAdmin\(\);/,
+    );
   });
 
   it('mandates email_verified == true, consent grant expiration/revocation checks, and strict id regex checks', () => {

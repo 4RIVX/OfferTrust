@@ -56,9 +56,8 @@ export function computeAnalyticsOverview(input: {
 
   const averageVerificationHours =
     durationsHours.length > 0
-      ? Math.round(
-          (durationsHours.reduce((sum, h) => sum + h, 0) / durationsHours.length) * 10,
-        ) / 10
+      ? Math.round((durationsHours.reduce((sum, h) => sum + h, 0) / durationsHours.length) * 10) /
+        10
       : null;
 
   return {
@@ -86,15 +85,13 @@ function buildCurrencyBuckets(
       { label: 'INR < 1.5M', count: list.filter((o) => (o.annualCtc ?? 0) < 1_500_000).length },
       {
         label: 'INR 1.5M – 3.0M',
-        count: list.filter(
-          (o) => (o.annualCtc ?? 0) >= 1_500_000 && (o.annualCtc ?? 0) < 3_000_000,
-        ).length,
+        count: list.filter((o) => (o.annualCtc ?? 0) >= 1_500_000 && (o.annualCtc ?? 0) < 3_000_000)
+          .length,
       },
       {
         label: 'INR 3.0M – 5.0M',
-        count: list.filter(
-          (o) => (o.annualCtc ?? 0) >= 3_000_000 && (o.annualCtc ?? 0) < 5_000_000,
-        ).length,
+        count: list.filter((o) => (o.annualCtc ?? 0) >= 3_000_000 && (o.annualCtc ?? 0) < 5_000_000)
+          .length,
       },
       { label: 'INR 5.0M+', count: list.filter((o) => (o.annualCtc ?? 0) >= 5_000_000).length },
     ];
@@ -198,9 +195,7 @@ export function computeCompensationAnalytics(
         sortedCtc.length % 2 === 0
           ? Math.round((sortedCtc[mid - 1] + sortedCtc[mid]) / 2)
           : sortedCtc[mid];
-      const averageCtc = Math.round(
-        sortedCtc.reduce((s, v) => s + v, 0) / sortedCtc.length,
-      );
+      const averageCtc = Math.round(sortedCtc.reduce((s, v) => s + v, 0) / sortedCtc.length);
       const averageFixed = Math.round(
         list.reduce((s, x) => s + (x.fixedCompensation ?? 0), 0) / list.length,
       );
@@ -236,9 +231,7 @@ export function computeCompensationAnalytics(
         currency,
         offerCount: list.length,
         suppressed: false,
-        averageCtc: Math.round(
-          list.reduce((s, x) => s + (x.annualCtc ?? 0), 0) / list.length,
-        ),
+        averageCtc: Math.round(list.reduce((s, x) => s + (x.annualCtc ?? 0), 0) / list.length),
       };
     },
   );

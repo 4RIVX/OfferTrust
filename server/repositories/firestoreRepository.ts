@@ -313,10 +313,7 @@ export class FirestoreRepository implements OfferTrustRepository {
         };
 
         tx.set(ref, stripUndefined(updated));
-        tx.set(
-          this.col('auditLogs').doc(audit.id),
-          stripUndefined({ ...audit, isDemo: false }),
-        );
+        tx.set(this.col('auditLogs').doc(audit.id), stripUndefined({ ...audit, isDemo: false }));
         return updated;
       });
     } catch (err) {
@@ -510,10 +507,7 @@ export class FirestoreRepository implements OfferTrustRepository {
               createdAt: now,
               updatedAt: now,
             };
-            tx.set(
-              this.col('organizationMembers').doc(newMember.id),
-              stripUndefined(newMember),
-            );
+            tx.set(this.col('organizationMembers').doc(newMember.id), stripUndefined(newMember));
           }
         } else if (params.decision === 'REJECTED' || params.decision === 'SUSPENDED') {
           for (const doc of orgMembersSnap.docs) {
@@ -546,9 +540,7 @@ export class FirestoreRepository implements OfferTrustRepository {
 
   async getOrgMember(organizationId: string, userUid: string): Promise<OrganizationMember | null> {
     try {
-      const snap = await this.col('organizationMembers')
-        .doc(`${organizationId}_${userUid}`)
-        .get();
+      const snap = await this.col('organizationMembers').doc(`${organizationId}_${userUid}`).get();
       if (snap.exists) {
         const m = snap.data() as OrganizationMember;
         if (!isDemoMarked(m) && m.status === 'ACTIVE') {
@@ -588,9 +580,7 @@ export class FirestoreRepository implements OfferTrustRepository {
   async listOrgMembers(organizationId?: string): Promise<OrganizationMember[]> {
     try {
       const snap = organizationId
-        ? await this.col('organizationMembers')
-            .where('organizationId', '==', organizationId)
-            .get()
+        ? await this.col('organizationMembers').where('organizationId', '==', organizationId).get()
         : await this.col('organizationMembers').get();
       return snap.docs
         .map((d) => d.data() as OrganizationMember)
@@ -863,10 +853,7 @@ export class FirestoreRepository implements OfferTrustRepository {
         const savedVReq: VerificationRequest = { ...params.verificationRequest, isDemo: false };
 
         tx.set(this.col('offers').doc(savedOffer.id), stripUndefined(savedOffer));
-        tx.set(
-          this.col('verificationRequests').doc(savedVReq.id),
-          stripUndefined(savedVReq),
-        );
+        tx.set(this.col('verificationRequests').doc(savedVReq.id), stripUndefined(savedVReq));
         tx.set(
           this.col('auditLogs').doc(params.audit.id),
           stripUndefined({ ...params.audit, isDemo: false }),
@@ -1033,9 +1020,7 @@ export class FirestoreRepository implements OfferTrustRepository {
           (params.actor.role === 'HR' || params.actor.role === 'COMPANY_ADMIN') &&
           params.actor.organizationId
         ) {
-          actorOrgSnap = await tx.get(
-            this.col('organizations').doc(params.actor.organizationId),
-          );
+          actorOrgSnap = await tx.get(this.col('organizations').doc(params.actor.organizationId));
           memberSnap = await tx.get(
             this.col('organizationMembers').doc(
               `${params.actor.organizationId}_${params.actor.uid}`,
@@ -1104,8 +1089,7 @@ export class FirestoreRepository implements OfferTrustRepository {
         const updatedOffer: Offer = {
           ...offer,
           verificationStatus: params.decision,
-          rejectionReason:
-            params.decision === 'REJECTED' ? sanitizeText(params.reason) : undefined,
+          rejectionReason: params.decision === 'REJECTED' ? sanitizeText(params.reason) : undefined,
           updatedAt: now,
         };
 
@@ -1202,9 +1186,7 @@ export class FirestoreRepository implements OfferTrustRepository {
           .filter((c) => !isDemoMarked(c))
           .map(isProductionRecord);
       } else if (filter?.offerId) {
-        const snap = await this.col('consentRequests')
-          .where('offerId', '==', filter.offerId)
-          .get();
+        const snap = await this.col('consentRequests').where('offerId', '==', filter.offerId).get();
         items = snap.docs
           .map((d) => d.data() as ConsentRequest)
           .filter((c) => !isDemoMarked(c))
@@ -1541,18 +1523,14 @@ export class FirestoreRepository implements OfferTrustRepository {
   }): Promise<BlacklistRecord> {
     try {
       return await this.db.runTransaction(async (tx) => {
-        const invSnap = await tx.get(
-          this.col('investigations').doc(params.record.investigationId),
-        );
+        const invSnap = await tx.get(this.col('investigations').doc(params.record.investigationId));
         const evSnap = await tx.get(
           this.col('evidenceRecords').doc(params.record.evidenceRecordId),
         );
 
         const invValid = invSnap.exists && !isDemoMarked(invSnap.data());
         const ev =
-          evSnap.exists && !isDemoMarked(evSnap.data())
-            ? (evSnap.data() as EvidenceRecord)
-            : null;
+          evSnap.exists && !isDemoMarked(evSnap.data()) ? (evSnap.data() as EvidenceRecord) : null;
 
         if (
           !invValid ||
@@ -1612,7 +1590,11 @@ export class FirestoreRepository implements OfferTrustRepository {
           const blRef = this.col('blacklistRecords').doc(params.appeal.targetRecordId);
           const blSnap = await tx.get(blRef);
           if (!blSnap.exists || isDemoMarked(blSnap.data())) {
-            throw new RepositoryHttpError(404, 'NOT_FOUND', 'Referenced blacklist record not found.');
+            throw new RepositoryHttpError(
+              404,
+              'NOT_FOUND',
+              'Referenced blacklist record not found.',
+            );
           }
           const bl = isProductionRecord(blSnap.data() as BlacklistRecord);
           let orgMembers: OrganizationMember[] = [];
@@ -1631,8 +1613,7 @@ export class FirestoreRepository implements OfferTrustRepository {
             params.isVerifiedOrgMember &&
             Boolean(params.actorOrgId) &&
             ((bl.entityType === 'COMPANY' && bl.targetEntityId === params.actorOrgId) ||
-              (bl.entityType === 'HR' &&
-                orgMembers.some((m) => m.userUid === bl.targetEntityId)));
+              (bl.entityType === 'HR' && orgMembers.some((m) => m.userUid === bl.targetEntityId)));
 
           if (!isSubjectUser && !isSubjectCompanyAdmin && params.actorRole !== 'PLATFORM_ADMIN') {
             throw new RepositoryHttpError(
@@ -1729,9 +1710,7 @@ export class FirestoreRepository implements OfferTrustRepository {
 
   async listNotifications(recipientUid: string): Promise<NotificationItem[]> {
     try {
-      const snap = await this.col('notifications')
-        .where('recipientUid', '==', recipientUid)
-        .get();
+      const snap = await this.col('notifications').where('recipientUid', '==', recipientUid).get();
       return snap.docs
         .map((d) => d.data() as NotificationItem)
         .filter((n) => !isDemoMarked(n))
@@ -1874,9 +1853,7 @@ export class FirestoreRepository implements OfferTrustRepository {
       const blacklist = blSnap.docs
         .map((d) => d.data() as BlacklistRecord)
         .filter((x) => !isDemoMarked(x));
-      const appeals = appSnap.docs
-        .map((d) => d.data() as Appeal)
-        .filter((x) => !isDemoMarked(x));
+      const appeals = appSnap.docs.map((d) => d.data() as Appeal).filter((x) => !isDemoMarked(x));
 
       return {
         totalUsers: users.length,

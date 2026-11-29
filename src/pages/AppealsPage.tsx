@@ -74,12 +74,18 @@ export function AppealsPage() {
         <section className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6">
           <h2 className="text-base font-semibold text-slate-950 mb-4">Submit Formal Appeal</h2>
           {message && (
-            <div role="status" className="mb-4 p-3 text-xs text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-lg">
+            <div
+              role="status"
+              className="mb-4 p-3 text-xs text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-lg"
+            >
               {message}
             </div>
           )}
           {error && (
-            <div role="alert" className="mb-4 p-3 text-xs text-red-800 bg-red-50 border border-red-200 rounded-lg">
+            <div
+              role="alert"
+              className="mb-4 p-3 text-xs text-red-800 bg-red-50 border border-red-200 rounded-lg"
+            >
               {error}
             </div>
           )}

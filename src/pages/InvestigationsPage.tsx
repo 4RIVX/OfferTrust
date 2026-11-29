@@ -11,7 +11,9 @@ export function InvestigationsPage() {
   const [evidence, setEvidence] = useState<EvidenceRecord[]>([]);
   const [reports, setReports] = useState<FraudReport[]>([]);
   const [selectedInvId, setSelectedInvId] = useState('');
-  const [status, setStatus] = useState<'UNDER_INVESTIGATION' | 'EVIDENCE_REQUESTED' | 'DECISION_PENDING' | 'RESOLVED'>('DECISION_PENDING');
+  const [status, setStatus] = useState<
+    'UNDER_INVESTIGATION' | 'EVIDENCE_REQUESTED' | 'DECISION_PENDING' | 'RESOLVED'
+  >('DECISION_PENDING');
   const [findings, setFindings] = useState('');
   const [evType, setEvType] = useState('HR_ATTESTATION_LOG');
   const [evSummary, setEvSummary] = useState('');
@@ -102,12 +104,18 @@ export function InvestigationsPage() {
     <AppShell title="Investigation Management" breadcrumb="Platform Admin / Investigations">
       <div className="space-y-6">
         {message && (
-          <div role="status" className="p-4 text-sm text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl">
+          <div
+            role="status"
+            className="p-4 text-sm text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl"
+          >
             {message}
           </div>
         )}
         {error && (
-          <div role="alert" className="p-4 text-sm text-red-800 bg-red-50 border border-red-200 rounded-xl">
+          <div
+            role="alert"
+            className="p-4 text-sm text-red-800 bg-red-50 border border-red-200 rounded-xl"
+          >
             {error}
           </div>
         )}
@@ -149,9 +157,7 @@ export function InvestigationsPage() {
               <>
                 <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
                   <div className="flex items-center justify-between">
-                    <h2 className="text-base font-semibold text-slate-950">
-                      Case {activeInv.id}
-                    </h2>
+                    <h2 className="text-base font-semibold text-slate-950">Case {activeInv.id}</h2>
                     <StatusBadge status={activeInv.status} />
                   </div>
                   {activeReport && (
@@ -163,10 +169,16 @@ export function InvestigationsPage() {
                     Current Findings: {activeInv.findings || 'None recorded yet.'}
                   </p>
 
-                  <form onSubmit={handleUpdateInvestigation} className="space-y-3 pt-3 border-t border-slate-200">
+                  <form
+                    onSubmit={handleUpdateInvestigation}
+                    className="space-y-3 pt-3 border-t border-slate-200"
+                  >
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label htmlFor="inv-status" className="block text-xs font-medium text-slate-700 mb-1">
+                        <label
+                          htmlFor="inv-status"
+                          className="block text-xs font-medium text-slate-700 mb-1"
+                        >
                           Workflow Stage
                         </label>
                         <select
@@ -183,7 +195,10 @@ export function InvestigationsPage() {
                       </div>
                     </div>
                     <div>
-                      <label htmlFor="inv-findings" className="block text-xs font-medium text-slate-700 mb-1">
+                      <label
+                        htmlFor="inv-findings"
+                        className="block text-xs font-medium text-slate-700 mb-1"
+                      >
                         Investigation Findings Note
                       </label>
                       <textarea
@@ -205,9 +220,14 @@ export function InvestigationsPage() {
                 </div>
 
                 <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
-                  <h3 className="text-base font-semibold text-slate-950">Verified Evidence Ledger</h3>
+                  <h3 className="text-base font-semibold text-slate-950">
+                    Verified Evidence Ledger
+                  </h3>
                   {activeEvidence.map((ev) => (
-                    <div key={ev.id} className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs">
+                    <div
+                      key={ev.id}
+                      className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs"
+                    >
                       <p className="font-semibold text-slate-900">
                         {ev.evidenceType} · <span className="font-mono">{ev.id}</span>
                       </p>
@@ -215,9 +235,15 @@ export function InvestigationsPage() {
                     </div>
                   ))}
 
-                  <form onSubmit={handleAddEvidence} className="space-y-3 pt-3 border-t border-slate-200">
+                  <form
+                    onSubmit={handleAddEvidence}
+                    className="space-y-3 pt-3 border-t border-slate-200"
+                  >
                     <div>
-                      <label htmlFor="ev-type" className="block text-xs font-medium text-slate-700 mb-1">
+                      <label
+                        htmlFor="ev-type"
+                        className="block text-xs font-medium text-slate-700 mb-1"
+                      >
                         Evidence Type
                       </label>
                       <input
@@ -229,7 +255,10 @@ export function InvestigationsPage() {
                       />
                     </div>
                     <div>
-                      <label htmlFor="ev-sum" className="block text-xs font-medium text-slate-700 mb-1">
+                      <label
+                        htmlFor="ev-sum"
+                        className="block text-xs font-medium text-slate-700 mb-1"
+                      >
                         Verified Evidence Summary
                       </label>
                       <textarea

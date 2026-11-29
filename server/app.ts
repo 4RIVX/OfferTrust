@@ -165,14 +165,8 @@ export function createApp(options: CreateAppOptions = {}) {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Vary', 'Origin');
       res.setHeader('Access-Control-Allow-Credentials', 'true');
-      res.setHeader(
-        'Access-Control-Allow-Methods',
-        'GET,POST,PUT,PATCH,DELETE,OPTIONS',
-      );
-      res.setHeader(
-        'Access-Control-Allow-Headers',
-        'Authorization,Content-Type,X-Correlation-Id',
-      );
+      res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Authorization,Content-Type,X-Correlation-Id');
     }
 
     if (req.method === 'OPTIONS') {
@@ -201,7 +195,10 @@ export function createApp(options: CreateAppOptions = {}) {
         max: 30,
         standardHeaders: true,
         legacyHeaders: false,
-        message: { error: 'Too many authentication attempts. Try again shortly.', code: 'RATE_LIMITED' },
+        message: {
+          error: 'Too many authentication attempts. Try again shortly.',
+          code: 'RATE_LIMITED',
+        },
       }),
     );
     app.use(
@@ -211,7 +208,10 @@ export function createApp(options: CreateAppOptions = {}) {
         max: 20,
         standardHeaders: true,
         legacyHeaders: false,
-        message: { error: 'Upload rate limit exceeded. Wait before retrying.', code: 'RATE_LIMITED' },
+        message: {
+          error: 'Upload rate limit exceeded. Wait before retrying.',
+          code: 'RATE_LIMITED',
+        },
       }),
     );
     app.use(
@@ -221,7 +221,10 @@ export function createApp(options: CreateAppOptions = {}) {
         max: 20,
         standardHeaders: true,
         legacyHeaders: false,
-        message: { error: 'Submission rate limit exceeded. Wait before retrying.', code: 'RATE_LIMITED' },
+        message: {
+          error: 'Submission rate limit exceeded. Wait before retrying.',
+          code: 'RATE_LIMITED',
+        },
       }),
     );
   }
@@ -245,11 +248,7 @@ export function createApp(options: CreateAppOptions = {}) {
     return productionRepo;
   }
 
-  function parsePagination(
-    query: Request['query'],
-    defaultLimit: number,
-    maximumLimit: number,
-  ) {
+  function parsePagination(query: Request['query'], defaultLimit: number, maximumLimit: number) {
     const rawPage = Number(query.page);
     const rawLimit = Number(query.limit);
     const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
@@ -403,18 +402,24 @@ export function createApp(options: CreateAppOptions = {}) {
     }
   });
 
-  app.post('/api/demo/reset', authenticate, async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-    try {
-      if (!req.authContext?.isDemo || !demoRepo?.resetDemoData) {
-        res.status(403).json({ error: 'Reset is restricted to demo sessions.', code: 'FORBIDDEN' });
-        return;
+  app.post(
+    '/api/demo/reset',
+    authenticate,
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        if (!req.authContext?.isDemo || !demoRepo?.resetDemoData) {
+          res
+            .status(403)
+            .json({ error: 'Reset is restricted to demo sessions.', code: 'FORBIDDEN' });
+          return;
+        }
+        await demoRepo.resetDemoData();
+        res.json({ reset: true });
+      } catch (err) {
+        next(err);
       }
-      await demoRepo.resetDemoData();
-      res.json({ reset: true });
-    } catch (err) {
-      next(err);
-    }
-  });
+    },
+  );
 
   // Auth endpoints
   app.get('/api/auth/me', authenticate, (req: AuthenticatedRequest, res: Response) => {
@@ -429,17 +434,22 @@ export function createApp(options: CreateAppOptions = {}) {
     });
   });
 
-  app.get('/api/auth/session', authenticate, requireVerifiedEmail, (req: AuthenticatedRequest, res: Response) => {
-    const ctx = req.authContext!;
-    res.json({
-      uid: ctx.uid,
-      email: ctx.email,
-      emailVerified: ctx.emailVerified,
-      displayName: ctx.displayName,
-      isDemo: ctx.isDemo,
-      profile: ctx.profile,
-    });
-  });
+  app.get(
+    '/api/auth/session',
+    authenticate,
+    requireVerifiedEmail,
+    (req: AuthenticatedRequest, res: Response) => {
+      const ctx = req.authContext!;
+      res.json({
+        uid: ctx.uid,
+        email: ctx.email,
+        emailVerified: ctx.emailVerified,
+        displayName: ctx.displayName,
+        isDemo: ctx.isDemo,
+        profile: ctx.profile,
+      });
+    },
+  );
 
   app.post(
     '/api/auth/profile',
@@ -476,8 +486,7 @@ export function createApp(options: CreateAppOptions = {}) {
           return;
         }
 
-        const onboardingState =
-          parsed.role === 'CANDIDATE' ? 'VERIFIED' : 'VERIFICATION_PENDING';
+        const onboardingState = parsed.role === 'CANDIDATE' ? 'VERIFIED' : 'VERIFICATION_PENDING';
 
         const newProfile: UserProfile = {
           uid: ctx.uid,
@@ -504,8 +513,7 @@ export function createApp(options: CreateAppOptions = {}) {
             domain: sanitizeText(parsed.organizationDomain || 'pending-verification.org'),
             verificationStatus: 'PENDING',
             adminUid: ctx.uid,
-            verificationDocSummary:
-              'Submitted during onboarding; awaiting administrative review.',
+            verificationDocSummary: 'Submitted during onboarding; awaiting administrative review.',
             isDemo: false,
             createdAt: now,
             updatedAt: now,
@@ -565,9 +573,14 @@ export function createApp(options: CreateAppOptions = {}) {
   );
 
   // Candidate profile & offers
-  app.get('/api/candidates/me', authenticate, requireProfile, (req: AuthenticatedRequest, res: Response) => {
-    res.json({ profile: req.authContext!.profile });
-  });
+  app.get(
+    '/api/candidates/me',
+    authenticate,
+    requireProfile,
+    (req: AuthenticatedRequest, res: Response) => {
+      res.json({ profile: req.authContext!.profile });
+    },
+  );
 
   app.patch(
     '/api/candidates/me',
@@ -685,15 +698,13 @@ export function createApp(options: CreateAppOptions = {}) {
         const storageKey = `${generateSafeId('offerdoc')}.pdf`;
         await storage.putPrivateObject(storageKey, req.file.buffer);
 
-        const aiConsentGranted =
-          req.body?.aiConsent === true || req.body?.aiConsent === 'true';
+        const aiConsentGranted = req.body?.aiConsent === true || req.body?.aiConsent === 'true';
         const aiResult = aiConsentGranted
           ? await analyzeOfferWithGemini(redactPiiForAi(extractedText))
           : {
               extraction: null,
               status: 'SKIPPED_NO_CONSENT' as const,
-              errorMessage:
-                'AI analysis skipped: explicit AI-processing consent was not granted.',
+              errorMessage: 'AI analysis skipped: explicit AI-processing consent was not granted.',
             };
 
         const docId = generateSafeId('doc');
@@ -754,7 +765,7 @@ export function createApp(options: CreateAppOptions = {}) {
             duplicateOfDocumentId: savedDoc.duplicateOfDocumentId ?? null,
             similarityWarning: highestSimilarity >= 0.72,
             similarityScore: highestSimilarity,
-            similarDocumentId: highestSimilarity >= 0.72 ? similarDocId ?? null : null,
+            similarDocumentId: highestSimilarity >= 0.72 ? (similarDocId ?? null) : null,
             extractedTextPreview: extractedText.slice(0, 400),
             aiStatus: aiResult.status,
             aiError: aiResult.errorMessage ?? null,
@@ -788,7 +799,7 @@ export function createApp(options: CreateAppOptions = {}) {
         const linkedOffer =
           docRecord.offerId && docRecord.offerId !== 'pending_link'
             ? await repo.getOfferById(docRecord.offerId)
-            : (await repo.listOffers()).find((o) => o.documentId === docRecord.id) ?? null;
+            : ((await repo.listOffers()).find((o) => o.documentId === docRecord.id) ?? null);
 
         const isOwner =
           docRecord.ownerUid === profile.uid || linkedOffer?.candidateUid === profile.uid;
@@ -824,7 +835,9 @@ export function createApp(options: CreateAppOptions = {}) {
 
         const pdfBytes = await storage.getPrivateObject(docRecord.storageKey);
         if (!pdfBytes) {
-          res.status(404).json({ error: 'Document file missing in private vault.', code: 'FILE_MISSING' });
+          res
+            .status(404)
+            .json({ error: 'Document file missing in private vault.', code: 'FILE_MISSING' });
           return;
         }
 
@@ -863,7 +876,9 @@ export function createApp(options: CreateAppOptions = {}) {
         const repo = repoFor(ctx);
         const profile = ctx.profile!;
         if (!['CANDIDATE', 'HR', 'COMPANY_ADMIN'].includes(profile.role)) {
-          res.status(403).json({ error: 'Your role cannot submit or issue offers.', code: 'FORBIDDEN' });
+          res
+            .status(403)
+            .json({ error: 'Your role cannot submit or issue offers.', code: 'FORBIDDEN' });
           return;
         }
 
@@ -874,7 +889,9 @@ export function createApp(options: CreateAppOptions = {}) {
           parsed.variableCompensation,
         );
         if (!compValidation.valid) {
-          res.status(400).json({ error: compValidation.warningMessage, code: 'INVALID_COMPENSATION' });
+          res
+            .status(400)
+            .json({ error: compValidation.warningMessage, code: 'INVALID_COMPENSATION' });
           return;
         }
         if (compValidation.hasDiscrepancyWarning && !parsed.acknowledgeDiscrepancy) {
@@ -948,7 +965,12 @@ export function createApp(options: CreateAppOptions = {}) {
         const candidateUid =
           isCompanyIssuance && parsed.candidateUid ? parsed.candidateUid : profile.uid;
         const candidateProfile = await repo.getUserByUid(candidateUid);
-        if (isCompanyIssuance && parsed.candidateUid && candidateProfile && candidateProfile.role !== 'CANDIDATE') {
+        if (
+          isCompanyIssuance &&
+          parsed.candidateUid &&
+          candidateProfile &&
+          candidateProfile.role !== 'CANDIDATE'
+        ) {
           res.status(400).json({
             error: 'Target candidateUid belongs to a non-candidate account.',
             code: 'INVALID_CANDIDATE',
@@ -1052,106 +1074,56 @@ export function createApp(options: CreateAppOptions = {}) {
   );
 
   // Paginated, role-scoped offers list with privacy redaction
-  app.get('/api/offers', authenticate, requireProfile, async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-    try {
-      const ctx = req.authContext!;
-      const repo = repoFor(ctx);
-      const profile = ctx.profile!;
-      const { page, limit, offset } = parsePagination(req.query, 20, 50);
-      const search = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
-      const statusFilter =
-        typeof req.query.verificationStatus === 'string' ? req.query.verificationStatus : '';
-      const searchFields: readonly OfferSearchField[] =
-        profile.role === 'PLACEMENT_COORDINATOR'
-          ? ['internalOfferId', 'companyName', 'jobTitle']
-          : ['internalOfferId', 'externalOfferCode', 'companyName', 'jobTitle', 'candidateName'];
+  app.get(
+    '/api/offers',
+    authenticate,
+    requireProfile,
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const ctx = req.authContext!;
+        const repo = repoFor(ctx);
+        const profile = ctx.profile!;
+        const { page, limit, offset } = parsePagination(req.query, 20, 50);
+        const search = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
+        const statusFilter =
+          typeof req.query.verificationStatus === 'string' ? req.query.verificationStatus : '';
+        const searchFields: readonly OfferSearchField[] =
+          profile.role === 'PLACEMENT_COORDINATOR'
+            ? ['internalOfferId', 'companyName', 'jobTitle']
+            : ['internalOfferId', 'externalOfferCode', 'companyName', 'jobTitle', 'candidateName'];
 
-      const [membership, consents] = await Promise.all([
-        profile.role === 'HR' || profile.role === 'COMPANY_ADMIN'
-          ? isVerifiedActiveOrgMember(repo, profile)
-          : Promise.resolve({ verified: false, member: null, org: null }),
-        profile.role === 'CANDIDATE'
-          ? repo.listConsentRequests({ candidateUid: profile.uid })
-          : profile.role === 'HR' || profile.role === 'COMPANY_ADMIN'
-            ? repo.listConsentRequests({
-                organizationId: profile.organizationId,
-                requestingHrUid: profile.uid,
-              })
-            : Promise.resolve([]),
-      ]);
-
-      const verifiedOrgMember = membership.verified;
-      let visible: Offer[] = [];
-      let total = 0;
-      const searchFilter = search ? { search, searchFields } : {};
-
-      if (profile.role === 'CANDIDATE') {
-        const filters = {
-          candidateUid: profile.uid,
-          status: statusFilter || undefined,
-          ...searchFilter,
-        };
-        const [offers, count] = await Promise.all([
-          repo.listOffers({ ...filters, limit, offset }),
-          repo.countOffers(filters),
+        const [membership, consents] = await Promise.all([
+          profile.role === 'HR' || profile.role === 'COMPANY_ADMIN'
+            ? isVerifiedActiveOrgMember(repo, profile)
+            : Promise.resolve({ verified: false, member: null, org: null }),
+          profile.role === 'CANDIDATE'
+            ? repo.listConsentRequests({ candidateUid: profile.uid })
+            : profile.role === 'HR' || profile.role === 'COMPANY_ADMIN'
+              ? repo.listConsentRequests({
+                  organizationId: profile.organizationId,
+                  requestingHrUid: profile.uid,
+                })
+              : Promise.resolve([]),
         ]);
-        visible = offers;
-        total = count;
-      } else if (profile.role === 'PLATFORM_ADMIN') {
-        const filters = { status: statusFilter || undefined, ...searchFilter };
-        const [offers, count] = await Promise.all([
-          repo.listOffers({ ...filters, limit, offset }),
-          repo.countOffers(filters),
-        ]);
-        visible = offers;
-        total = count;
-      } else if (profile.role === 'HR' || profile.role === 'COMPANY_ADMIN') {
-        if (!verifiedOrgMember) {
-          visible = [];
-        } else {
-          const ownOrgFilter = {
-            organizationId: profile.organizationId,
+
+        const verifiedOrgMember = membership.verified;
+        let visible: Offer[] = [];
+        let total = 0;
+        const searchFilter = search ? { search, searchFields } : {};
+
+        if (profile.role === 'CANDIDATE') {
+          const filters = {
+            candidateUid: profile.uid,
             status: statusFilter || undefined,
             ...searchFilter,
           };
-
-          if (search) {
-            visible = await repo.listOffers(ownOrgFilter);
-
-            // Include cross-org offers ONLY where active consent exists
-            const activeConsentOfferIds = new Set(
-              consents
-                .filter((c) => c.requestingHrUid === profile.uid && isConsentActive(c))
-                .map((c) => c.offerId),
-            );
-            if (activeConsentOfferIds.size > 0) {
-              const consentedOffers = await Promise.all(
-                [...activeConsentOfferIds].map((id) => repo.getOfferById(id)),
-              );
-              const consentedCrossOrg = consentedOffers.filter(
-                (offer): offer is Offer =>
-                  Boolean(
-                    offer &&
-                      offer.organizationId !== profile.organizationId &&
-                      (!statusFilter || offer.verificationStatus === statusFilter) &&
-                      matchesOfferSearch(offer, search, searchFields),
-                  ),
-              );
-              visible = sortOffersNewestFirst([...visible, ...consentedCrossOrg]);
-            }
-            total = visible.length;
-            visible = paginateItems(visible, limit, offset);
-          } else {
-            const [offers, count] = await Promise.all([
-              repo.listOffers({ ...ownOrgFilter, limit, offset }),
-              repo.countOffers(ownOrgFilter),
-            ]);
-            visible = offers;
-            total = count;
-          }
-        }
-      } else if (profile.role === 'PLACEMENT_COORDINATOR') {
-        if (profile.onboardingState === 'VERIFIED') {
+          const [offers, count] = await Promise.all([
+            repo.listOffers({ ...filters, limit, offset }),
+            repo.countOffers(filters),
+          ]);
+          visible = offers;
+          total = count;
+        } else if (profile.role === 'PLATFORM_ADMIN') {
           const filters = { status: statusFilter || undefined, ...searchFilter };
           const [offers, count] = await Promise.all([
             repo.listOffers({ ...filters, limit, offset }),
@@ -1159,11 +1131,63 @@ export function createApp(options: CreateAppOptions = {}) {
           ]);
           visible = offers;
           total = count;
-        }
-      }
+        } else if (profile.role === 'HR' || profile.role === 'COMPANY_ADMIN') {
+          if (!verifiedOrgMember) {
+            visible = [];
+          } else {
+            const ownOrgFilter = {
+              organizationId: profile.organizationId,
+              status: statusFilter || undefined,
+              ...searchFilter,
+            };
 
-      const paged = visible
-        .map((o) =>
+            if (search) {
+              visible = await repo.listOffers(ownOrgFilter);
+
+              // Include cross-org offers ONLY where active consent exists
+              const activeConsentOfferIds = new Set(
+                consents
+                  .filter((c) => c.requestingHrUid === profile.uid && isConsentActive(c))
+                  .map((c) => c.offerId),
+              );
+              if (activeConsentOfferIds.size > 0) {
+                const consentedOffers = await Promise.all(
+                  [...activeConsentOfferIds].map((id) => repo.getOfferById(id)),
+                );
+                const consentedCrossOrg = consentedOffers.filter((offer): offer is Offer =>
+                  Boolean(
+                    offer &&
+                    offer.organizationId !== profile.organizationId &&
+                    (!statusFilter || offer.verificationStatus === statusFilter) &&
+                    matchesOfferSearch(offer, search, searchFields),
+                  ),
+                );
+                visible = sortOffersNewestFirst([...visible, ...consentedCrossOrg]);
+              }
+              total = visible.length;
+              visible = paginateItems(visible, limit, offset);
+            } else {
+              const [offers, count] = await Promise.all([
+                repo.listOffers({ ...ownOrgFilter, limit, offset }),
+                repo.countOffers(ownOrgFilter),
+              ]);
+              visible = offers;
+              total = count;
+            }
+          }
+        } else if (profile.role === 'PLACEMENT_COORDINATOR') {
+          if (profile.onboardingState === 'VERIFIED') {
+            const filters = { status: statusFilter || undefined, ...searchFilter };
+            const [offers, count] = await Promise.all([
+              repo.listOffers({ ...filters, limit, offset }),
+              repo.countOffers(filters),
+            ]);
+            visible = offers;
+            total = count;
+          }
+        }
+
+        const paged = visible.map((o) =>
           redactOfferForViewer(
             o,
             profile.uid,
@@ -1175,100 +1199,107 @@ export function createApp(options: CreateAppOptions = {}) {
           ),
         );
 
-      res.json({ offers: paged, total, page, limit });
-    } catch (err) {
-      next(err);
-    }
-  });
-
-  app.get('/api/offers/:id', authenticate, requireProfile, async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-    try {
-      const ctx = req.authContext!;
-      const repo = repoFor(ctx);
-      const profile = ctx.profile!;
-      const offerId = String(req.params.id || '');
-      const offer = await repo.getOfferById(offerId);
-
-      if (!offer) {
-        res.status(404).json({ error: 'Offer not found.', code: 'NOT_FOUND' });
-        return;
+        res.json({ offers: paged, total, page, limit });
+      } catch (err) {
+        next(err);
       }
+    },
+  );
 
-      const [membership, consents] = await Promise.all([
-        profile.role === 'HR' || profile.role === 'COMPANY_ADMIN'
-          ? isVerifiedActiveOrgMember(repo, profile)
-          : Promise.resolve({ verified: false, member: null, org: null }),
-        repo.listConsentRequests({ offerId: offer.id }),
-      ]);
+  app.get(
+    '/api/offers/:id',
+    authenticate,
+    requireProfile,
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const ctx = req.authContext!;
+        const repo = repoFor(ctx);
+        const profile = ctx.profile!;
+        const offerId = String(req.params.id || '');
+        const offer = await repo.getOfferById(offerId);
 
-      const verifiedOrgMember = membership.verified;
-      const hasActiveConsent =
-        verifiedOrgMember &&
-        consents.some(
-          (c) => c.offerId === offer.id && c.requestingHrUid === profile.uid && isConsentActive(c),
+        if (!offer) {
+          res.status(404).json({ error: 'Offer not found.', code: 'NOT_FOUND' });
+          return;
+        }
+
+        const [membership, consents] = await Promise.all([
+          profile.role === 'HR' || profile.role === 'COMPANY_ADMIN'
+            ? isVerifiedActiveOrgMember(repo, profile)
+            : Promise.resolve({ verified: false, member: null, org: null }),
+          repo.listConsentRequests({ offerId: offer.id }),
+        ]);
+
+        const verifiedOrgMember = membership.verified;
+        const hasActiveConsent =
+          verifiedOrgMember &&
+          consents.some(
+            (c) =>
+              c.offerId === offer.id && c.requestingHrUid === profile.uid && isConsentActive(c),
+          );
+        const hasConsentThread =
+          verifiedOrgMember &&
+          consents.some((c) => c.offerId === offer.id && c.requestingHrUid === profile.uid);
+        const isOwner = offer.candidateUid === profile.uid;
+        const isAdmin = profile.role === 'PLATFORM_ADMIN';
+        const isSameOrg =
+          verifiedOrgMember &&
+          Boolean(profile.organizationId && offer.organizationId === profile.organizationId);
+        const isCoordinator =
+          profile.role === 'PLACEMENT_COORDINATOR' && profile.onboardingState === 'VERIFIED';
+
+        if (
+          !isOwner &&
+          !isAdmin &&
+          !isSameOrg &&
+          !hasActiveConsent &&
+          !hasConsentThread &&
+          !isCoordinator
+        ) {
+          res.status(403).json({
+            error: 'You are not authorized to access this offer.',
+            code: 'FORBIDDEN',
+          });
+          return;
+        }
+
+        const redacted = redactOfferForViewer(
+          offer,
+          profile.uid,
+          profile.role,
+          verifiedOrgMember ? profile.organizationId : undefined,
+          consents,
+          undefined,
+          verifiedOrgMember,
         );
-      const hasConsentThread =
-        verifiedOrgMember &&
-        consents.some((c) => c.offerId === offer.id && c.requestingHrUid === profile.uid);
-      const isOwner = offer.candidateUid === profile.uid;
-      const isAdmin = profile.role === 'PLATFORM_ADMIN';
-      const isSameOrg =
-        verifiedOrgMember &&
-        Boolean(profile.organizationId && offer.organizationId === profile.organizationId);
-      const isCoordinator =
-        profile.role === 'PLACEMENT_COORDINATOR' && profile.onboardingState === 'VERIFIED';
+        const canSeeDocumentMeta = isOwner || isAdmin || isSameOrg;
+        const [events, docMeta] = await Promise.all([
+          canSeeDocumentMeta ? repo.listVerificationEvents(offer.id) : Promise.resolve([]),
+          canSeeDocumentMeta && offer.documentId
+            ? repo.getOfferDocumentById(offer.documentId)
+            : Promise.resolve(null),
+        ]);
 
-      if (
-        !isOwner &&
-        !isAdmin &&
-        !isSameOrg &&
-        !hasActiveConsent &&
-        !hasConsentThread &&
-        !isCoordinator
-      ) {
-        res.status(403).json({
-          error: 'You are not authorized to access this offer.',
-          code: 'FORBIDDEN',
+        res.json({
+          offer: redacted,
+          verificationEvents: events,
+          document: docMeta
+            ? {
+                id: docMeta.id,
+                originalFileName: docMeta.originalFileName,
+                sizeBytes: docMeta.sizeBytes,
+                sha256: docMeta.sha256,
+                duplicateOfDocumentId: docMeta.duplicateOfDocumentId,
+                similarityScore: docMeta.similarityScore,
+                createdAt: docMeta.createdAt,
+              }
+            : null,
         });
-        return;
+      } catch (err) {
+        next(err);
       }
-
-      const redacted = redactOfferForViewer(
-        offer,
-        profile.uid,
-        profile.role,
-        verifiedOrgMember ? profile.organizationId : undefined,
-        consents,
-        undefined,
-        verifiedOrgMember,
-      );
-      const canSeeDocumentMeta = isOwner || isAdmin || isSameOrg;
-      const [events, docMeta] = await Promise.all([
-        canSeeDocumentMeta ? repo.listVerificationEvents(offer.id) : Promise.resolve([]),
-        canSeeDocumentMeta && offer.documentId
-          ? repo.getOfferDocumentById(offer.documentId)
-          : Promise.resolve(null),
-      ]);
-
-      res.json({
-        offer: redacted,
-        verificationEvents: events,
-        document: docMeta
-          ? {
-              id: docMeta.id,
-              originalFileName: docMeta.originalFileName,
-              sizeBytes: docMeta.sizeBytes,
-              sha256: docMeta.sha256,
-              duplicateOfDocumentId: docMeta.duplicateOfDocumentId,
-              similarityScore: docMeta.similarityScore,
-              createdAt: docMeta.createdAt,
-            }
-          : null,
-      });
-    } catch (err) {
-      next(err);
-    }
-  });
+    },
+  );
 
   app.patch(
     '/api/offers/:id/status',
@@ -1344,76 +1375,86 @@ export function createApp(options: CreateAppOptions = {}) {
     },
   );
 
-  app.get('/api/offers/:id/history', authenticate, requireProfile, async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-    try {
-      const ctx = req.authContext!;
-      const repo = repoFor(ctx);
-      const profile = ctx.profile!;
-      const offerId = String(req.params.id || '');
-      const offer = await repo.getOfferById(offerId);
-      if (!offer) {
-        res.status(404).json({ error: 'Offer not found.', code: 'NOT_FOUND' });
-        return;
+  app.get(
+    '/api/offers/:id/history',
+    authenticate,
+    requireProfile,
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const ctx = req.authContext!;
+        const repo = repoFor(ctx);
+        const profile = ctx.profile!;
+        const offerId = String(req.params.id || '');
+        const offer = await repo.getOfferById(offerId);
+        if (!offer) {
+          res.status(404).json({ error: 'Offer not found.', code: 'NOT_FOUND' });
+          return;
+        }
+        const membership =
+          profile.role === 'HR' || profile.role === 'COMPANY_ADMIN'
+            ? await isVerifiedActiveOrgMember(repo, profile)
+            : { verified: false };
+        const isAllowed =
+          offer.candidateUid === profile.uid ||
+          profile.role === 'PLATFORM_ADMIN' ||
+          (membership.verified &&
+            profile.organizationId &&
+            offer.organizationId === profile.organizationId);
+        if (!isAllowed) {
+          res.status(403).json({ error: 'Access denied to offer history.', code: 'FORBIDDEN' });
+          return;
+        }
+        const [events, logs] = await Promise.all([
+          repo.listVerificationEvents(offer.id),
+          repo.listAuditLogs({ targetEntity: `offer:${offer.id}` }),
+        ]);
+        res.json({ verificationEvents: events, auditLogs: logs });
+      } catch (err) {
+        next(err);
       }
-      const membership =
-        profile.role === 'HR' || profile.role === 'COMPANY_ADMIN'
-          ? await isVerifiedActiveOrgMember(repo, profile)
-          : { verified: false };
-      const isAllowed =
-        offer.candidateUid === profile.uid ||
-        profile.role === 'PLATFORM_ADMIN' ||
-        (membership.verified &&
-          profile.organizationId &&
-          offer.organizationId === profile.organizationId);
-      if (!isAllowed) {
-        res.status(403).json({ error: 'Access denied to offer history.', code: 'FORBIDDEN' });
-        return;
-      }
-      const [events, logs] = await Promise.all([
-        repo.listVerificationEvents(offer.id),
-        repo.listAuditLogs({ targetEntity: `offer:${offer.id}` }),
-      ]);
-      res.json({ verificationEvents: events, auditLogs: logs });
-    } catch (err) {
-      next(err);
-    }
-  });
+    },
+  );
 
   // Consent-based compensation sharing
-  app.get('/api/consent', authenticate, requireProfile, async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-    try {
-      const ctx = req.authContext!;
-      const repo = repoFor(ctx);
-      const profile = ctx.profile!;
-      const now = Date.now();
+  app.get(
+    '/api/consent',
+    authenticate,
+    requireProfile,
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const ctx = req.authContext!;
+        const repo = repoFor(ctx);
+        const profile = ctx.profile!;
+        const now = Date.now();
 
-      let list;
-      if (profile.role === 'PLATFORM_ADMIN') {
-        list = await repo.listConsentRequests();
-      } else if (profile.role === 'CANDIDATE') {
-        list = await repo.listConsentRequests({ candidateUid: profile.uid });
-      } else {
-        const membership = await isVerifiedActiveOrgMember(repo, profile);
-        list = membership.verified
-          ? await repo.listConsentRequests({
-              organizationId: profile.organizationId,
-              requestingHrUid: profile.uid,
-            })
-          : [];
-      }
-
-      const normalized = list.map((c) => {
-        if (c.status === 'APPROVED' && Date.parse(c.expiresAt) <= now) {
-          return { ...c, status: 'EXPIRED' as const };
+        let list;
+        if (profile.role === 'PLATFORM_ADMIN') {
+          list = await repo.listConsentRequests();
+        } else if (profile.role === 'CANDIDATE') {
+          list = await repo.listConsentRequests({ candidateUid: profile.uid });
+        } else {
+          const membership = await isVerifiedActiveOrgMember(repo, profile);
+          list = membership.verified
+            ? await repo.listConsentRequests({
+                organizationId: profile.organizationId,
+                requestingHrUid: profile.uid,
+              })
+            : [];
         }
-        return c;
-      });
 
-      res.json({ consentRequests: normalized });
-    } catch (err) {
-      next(err);
-    }
-  });
+        const normalized = list.map((c) => {
+          if (c.status === 'APPROVED' && Date.parse(c.expiresAt) <= now) {
+            return { ...c, status: 'EXPIRED' as const };
+          }
+          return c;
+        });
+
+        res.json({ consentRequests: normalized });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
 
   app.post(
     '/api/consent/request',
@@ -1620,88 +1661,98 @@ export function createApp(options: CreateAppOptions = {}) {
   );
 
   // Fraud reporting & Investigation workflow
-  app.post('/api/fraud/reports', authenticate, requireProfile, async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-    try {
-      const ctx = req.authContext!;
-      const repo = repoFor(ctx);
-      const profile = ctx.profile!;
-      const parsed = fraudReportSchema.parse(req.body);
-      const now = new Date().toISOString();
+  app.post(
+    '/api/fraud/reports',
+    authenticate,
+    requireProfile,
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const ctx = req.authContext!;
+        const repo = repoFor(ctx);
+        const profile = ctx.profile!;
+        const parsed = fraudReportSchema.parse(req.body);
+        const now = new Date().toISOString();
 
-      const reportId = generateSafeId('fraud');
-      const admins = (await repo.listUsers()).filter((u) => u.role === 'PLATFORM_ADMIN');
-      const assignedAdminUid = admins[0]?.uid || 'platform_admin_queue';
+        const reportId = generateSafeId('fraud');
+        const admins = (await repo.listUsers()).filter((u) => u.role === 'PLATFORM_ADMIN');
+        const assignedAdminUid = admins[0]?.uid || 'platform_admin_queue';
 
-      const investigationData: Investigation = {
-        id: generateSafeId('inv'),
-        fraudReportId: reportId,
-        assignedAdminUid,
-        status: 'UNDER_INVESTIGATION',
-        findings: 'Case opened from fraud report submission. Awaiting verified evidence review.',
-        isDemo: ctx.isDemo,
-        createdAt: now,
-        updatedAt: now,
-      };
-
-      const report = await repo.createFraudReportWithInvestigation({
-        report: {
-          id: reportId,
-          category: parsed.category,
-          relatedOfferId: sanitizeText(parsed.relatedOfferId),
-          description: sanitizeText(parsed.description),
-          supportingEvidence: parsed.supportingEvidence
-            ? sanitizeText(parsed.supportingEvidence)
-            : undefined,
-          reporterUid: profile.uid,
-          reporterName: profile.displayName,
-          status: 'REPORT_SUBMITTED',
+        const investigationData: Investigation = {
+          id: generateSafeId('inv'),
+          fraudReportId: reportId,
+          assignedAdminUid,
+          status: 'UNDER_INVESTIGATION',
+          findings: 'Case opened from fraud report submission. Awaiting verified evidence review.',
           isDemo: ctx.isDemo,
           createdAt: now,
           updatedAt: now,
-        },
-        investigation: investigationData,
-        notifications: admins.map((admin) => ({
-          id: generateSafeId('notif'),
-          recipientUid: admin.uid,
-          title: 'New Fraud Report Submitted',
-          message: `Category ${parsed.category} reported on ${parsed.relatedOfferId}.`,
-          read: false,
-          isDemo: ctx.isDemo,
-          createdAt: now,
-        })),
-        audit: buildAudit({
-          actorUid: profile.uid,
-          actorRole: profile.role,
-          action: 'FRAUD_REPORT_SUBMITTED',
-          targetEntity: `fraud:${reportId}`,
-          metadataSummary: `Category=${parsed.category}, Offer=${parsed.relatedOfferId}`,
-          isDemo: ctx.isDemo,
-        }),
-      });
+        };
 
-      res.status(201).json({
-        report,
-        investigation: investigationData,
-      });
-    } catch (err) {
-      next(err);
-    }
-  });
+        const report = await repo.createFraudReportWithInvestigation({
+          report: {
+            id: reportId,
+            category: parsed.category,
+            relatedOfferId: sanitizeText(parsed.relatedOfferId),
+            description: sanitizeText(parsed.description),
+            supportingEvidence: parsed.supportingEvidence
+              ? sanitizeText(parsed.supportingEvidence)
+              : undefined,
+            reporterUid: profile.uid,
+            reporterName: profile.displayName,
+            status: 'REPORT_SUBMITTED',
+            isDemo: ctx.isDemo,
+            createdAt: now,
+            updatedAt: now,
+          },
+          investigation: investigationData,
+          notifications: admins.map((admin) => ({
+            id: generateSafeId('notif'),
+            recipientUid: admin.uid,
+            title: 'New Fraud Report Submitted',
+            message: `Category ${parsed.category} reported on ${parsed.relatedOfferId}.`,
+            read: false,
+            isDemo: ctx.isDemo,
+            createdAt: now,
+          })),
+          audit: buildAudit({
+            actorUid: profile.uid,
+            actorRole: profile.role,
+            action: 'FRAUD_REPORT_SUBMITTED',
+            targetEntity: `fraud:${reportId}`,
+            metadataSummary: `Category=${parsed.category}, Offer=${parsed.relatedOfferId}`,
+            isDemo: ctx.isDemo,
+          }),
+        });
 
-  app.get('/api/fraud/reports', authenticate, requireProfile, async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-    try {
-      const ctx = req.authContext!;
-      const repo = repoFor(ctx);
-      const profile = ctx.profile!;
-      const visible =
-        profile.role === 'PLATFORM_ADMIN'
-          ? await repo.listFraudReports()
-          : await repo.listFraudReports(profile.uid);
-      res.json({ reports: visible });
-    } catch (err) {
-      next(err);
-    }
-  });
+        res.status(201).json({
+          report,
+          investigation: investigationData,
+        });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  app.get(
+    '/api/fraud/reports',
+    authenticate,
+    requireProfile,
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const ctx = req.authContext!;
+        const repo = repoFor(ctx);
+        const profile = ctx.profile!;
+        const visible =
+          profile.role === 'PLATFORM_ADMIN'
+            ? await repo.listFraudReports()
+            : await repo.listFraudReports(profile.uid);
+        res.json({ reports: visible });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
 
   app.patch(
     '/api/fraud/reports/:id',
@@ -1780,7 +1831,8 @@ export function createApp(options: CreateAppOptions = {}) {
         const isReporter = linkedReport?.reporterUid === profile.uid;
         if (profile.role !== 'PLATFORM_ADMIN' && !isReporter) {
           res.status(403).json({
-            error: 'Only Platform Admins or the fraud report submitter can attach investigation evidence.',
+            error:
+              'Only Platform Admins or the fraud report submitter can attach investigation evidence.',
             code: 'FORBIDDEN',
           });
           return;
@@ -1865,7 +1917,9 @@ export function createApp(options: CreateAppOptions = {}) {
         }
         const fileBytes = await storage.getPrivateObject(evidence.attachmentStorageKey);
         if (!fileBytes) {
-          res.status(404).json({ error: 'Evidence file missing in private vault.', code: 'FILE_MISSING' });
+          res
+            .status(404)
+            .json({ error: 'Evidence file missing in private vault.', code: 'FILE_MISSING' });
           return;
         }
         await repo.appendAuditLog(
@@ -1911,7 +1965,8 @@ export function createApp(options: CreateAppOptions = {}) {
         }
         if (evidence.submittedByUid === profile.uid) {
           res.status(403).json({
-            error: 'The submitter of evidence cannot verify their own submission. A separate admin must verify.',
+            error:
+              'The submitter of evidence cannot verify their own submission. A separate admin must verify.',
             code: 'SELF_VERIFICATION_BLOCKED',
           });
           return;
@@ -1981,7 +2036,9 @@ export function createApp(options: CreateAppOptions = {}) {
 
         // Verify that referenced evidence exists and has been independently verified
         const bundle = await repo.listInvestigationsBundle();
-        const referencedEvidence = bundle.evidenceRecords.find((e) => e.id === parsed.evidenceRecordId);
+        const referencedEvidence = bundle.evidenceRecords.find(
+          (e) => e.id === parsed.evidenceRecordId,
+        );
         if (!referencedEvidence) {
           res.status(400).json({
             error: 'Referenced evidence record does not exist.',
@@ -1991,7 +2048,8 @@ export function createApp(options: CreateAppOptions = {}) {
         }
         if (!referencedEvidence.verifiedByAdmin) {
           res.status(400).json({
-            error: 'Blacklist decisions require evidence that has been independently verified by an admin. Submit and verify evidence before making a blacklist decision.',
+            error:
+              'Blacklist decisions require evidence that has been independently verified by an admin. Submit and verify evidence before making a blacklist decision.',
             code: 'EVIDENCE_NOT_VERIFIED',
           });
           return;
@@ -2039,66 +2097,76 @@ export function createApp(options: CreateAppOptions = {}) {
   );
 
   // Appeals
-  app.get('/api/blacklist/appeals', authenticate, requireProfile, async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-    try {
-      const ctx = req.authContext!;
-      const repo = repoFor(ctx);
-      const profile = ctx.profile!;
-      const visible =
-        profile.role === 'PLATFORM_ADMIN'
-          ? await repo.listAppeals()
-          : await repo.listAppeals(profile.uid);
-      res.json({ appeals: visible });
-    } catch (err) {
-      next(err);
-    }
-  });
+  app.get(
+    '/api/blacklist/appeals',
+    authenticate,
+    requireProfile,
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const ctx = req.authContext!;
+        const repo = repoFor(ctx);
+        const profile = ctx.profile!;
+        const visible =
+          profile.role === 'PLATFORM_ADMIN'
+            ? await repo.listAppeals()
+            : await repo.listAppeals(profile.uid);
+        res.json({ appeals: visible });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
 
-  app.post('/api/blacklist/appeals', authenticate, requireProfile, async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-    try {
-      const ctx = req.authContext!;
-      const repo = repoFor(ctx);
-      const profile = ctx.profile!;
-      const parsed = appealSchema.parse(req.body);
-      const now = new Date().toISOString();
-      const appealId = generateSafeId('appeal');
+  app.post(
+    '/api/blacklist/appeals',
+    authenticate,
+    requireProfile,
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const ctx = req.authContext!;
+        const repo = repoFor(ctx);
+        const profile = ctx.profile!;
+        const parsed = appealSchema.parse(req.body);
+        const now = new Date().toISOString();
+        const appealId = generateSafeId('appeal');
 
-      const membership =
-        profile.role === 'HR' || profile.role === 'COMPANY_ADMIN'
-          ? await isVerifiedActiveOrgMember(repo, profile)
-          : { verified: false };
+        const membership =
+          profile.role === 'HR' || profile.role === 'COMPANY_ADMIN'
+            ? await isVerifiedActiveOrgMember(repo, profile)
+            : { verified: false };
 
-      const appeal = await repo.createAppeal({
-        appeal: {
-          id: appealId,
-          targetRecordId: parsed.targetRecordId,
-          targetType: parsed.targetType,
-          appellantUid: profile.uid,
-          statement: sanitizeText(parsed.statement),
-          status: 'SUBMITTED',
-          isDemo: ctx.isDemo,
-          createdAt: now,
-          updatedAt: now,
-        },
-        actorUid: profile.uid,
-        actorRole: profile.role,
-        actorOrgId: profile.organizationId,
-        isVerifiedOrgMember: membership.verified,
-        audit: buildAudit({
+        const appeal = await repo.createAppeal({
+          appeal: {
+            id: appealId,
+            targetRecordId: parsed.targetRecordId,
+            targetType: parsed.targetType,
+            appellantUid: profile.uid,
+            statement: sanitizeText(parsed.statement),
+            status: 'SUBMITTED',
+            isDemo: ctx.isDemo,
+            createdAt: now,
+            updatedAt: now,
+          },
           actorUid: profile.uid,
           actorRole: profile.role,
-          action: 'APPEAL_SUBMITTED',
-          targetEntity: `appeal:${appealId}`,
-          metadataSummary: `Target=${parsed.targetType}:${parsed.targetRecordId}`,
-          isDemo: ctx.isDemo,
-        }),
-      });
+          actorOrgId: profile.organizationId,
+          isVerifiedOrgMember: membership.verified,
+          audit: buildAudit({
+            actorUid: profile.uid,
+            actorRole: profile.role,
+            action: 'APPEAL_SUBMITTED',
+            targetEntity: `appeal:${appealId}`,
+            metadataSummary: `Target=${parsed.targetType}:${parsed.targetRecordId}`,
+            isDemo: ctx.isDemo,
+          }),
+        });
 
-      res.status(201).json({ appeal });
-    } catch (err) {
-      next(err);
-    }
-  });
+        res.status(201).json({ appeal });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
 
   app.patch(
     '/api/blacklist/appeals/:id',
@@ -2139,26 +2207,31 @@ export function createApp(options: CreateAppOptions = {}) {
   );
 
   // Organizations & Members
-  app.get('/api/organizations', authenticate, requireProfile, async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-    try {
-      const ctx = req.authContext!;
-      const repo = repoFor(ctx);
-      const profile = ctx.profile!;
-      const orgs = await repo.listOrganizations();
-      const visible =
-        profile.role === 'PLATFORM_ADMIN'
-          ? orgs
-          : orgs.filter(
-              (o) =>
-                o.verificationStatus === 'VERIFIED' ||
-                o.id === profile.organizationId ||
-                o.adminUid === profile.uid,
-            );
-      res.json({ organizations: visible });
-    } catch (err) {
-      next(err);
-    }
-  });
+  app.get(
+    '/api/organizations',
+    authenticate,
+    requireProfile,
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const ctx = req.authContext!;
+        const repo = repoFor(ctx);
+        const profile = ctx.profile!;
+        const orgs = await repo.listOrganizations();
+        const visible =
+          profile.role === 'PLATFORM_ADMIN'
+            ? orgs
+            : orgs.filter(
+                (o) =>
+                  o.verificationStatus === 'VERIFIED' ||
+                  o.id === profile.organizationId ||
+                  o.adminUid === profile.uid,
+              );
+        res.json({ organizations: visible });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
 
   app.post(
     '/api/organizations',
@@ -2399,9 +2472,7 @@ export function createApp(options: CreateAppOptions = {}) {
           memberId,
           patch: {
             canVerifyOffers:
-              typeof req.body?.canVerifyOffers === 'boolean'
-                ? req.body.canVerifyOffers
-                : undefined,
+              typeof req.body?.canVerifyOffers === 'boolean' ? req.body.canVerifyOffers : undefined,
             canIssueOffers:
               typeof req.body?.canIssueOffers === 'boolean' ? req.body.canIssueOffers : undefined,
             status: ['ACTIVE', 'REVOKED', 'PENDING'].includes(req.body?.status)
@@ -2425,349 +2496,394 @@ export function createApp(options: CreateAppOptions = {}) {
   );
 
   // Role-Aware OfferTrust Assistant (strictly advisory; respects RBAC & consent boundaries)
-  app.get('/api/assistant/guidance', authenticate, requireProfile, async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-    try {
-      const ctx = req.authContext!;
-      const repo = repoFor(ctx);
-      const profile = ctx.profile!;
-      const advisoryNotice =
-        'Advisory guidance only. OfferTrust Assistant never auto-approves offers, exposes unconsented compensation, or issues blacklist decisions.';
+  app.get(
+    '/api/assistant/guidance',
+    authenticate,
+    requireProfile,
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const ctx = req.authContext!;
+        const repo = repoFor(ctx);
+        const profile = ctx.profile!;
+        const advisoryNotice =
+          'Advisory guidance only. OfferTrust Assistant never auto-approves offers, exposes unconsented compensation, or issues blacklist decisions.';
 
-      interface GuidanceItem {
-        title: string;
-        detail: string;
-        priority: 'high' | 'medium' | 'info';
-        actionLabel?: string;
-        actionTo?: string;
-      }
+        interface GuidanceItem {
+          title: string;
+          detail: string;
+          priority: 'high' | 'medium' | 'info';
+          actionLabel?: string;
+          actionTo?: string;
+        }
 
-      const items: GuidanceItem[] = [];
-      let summary = '';
-      const currentTime = Date.now();
-      const stalePendingBefore = currentTime - 7 * 24 * 60 * 60 * 1000;
-      const expiringSoonAt = currentTime + 48 * 60 * 60 * 1000;
+        const items: GuidanceItem[] = [];
+        let summary = '';
+        const currentTime = Date.now();
+        const stalePendingBefore = currentTime - 7 * 24 * 60 * 60 * 1000;
+        const expiringSoonAt = currentTime + 48 * 60 * 60 * 1000;
 
-      if (profile.role === 'CANDIDATE') {
-        const [offers, consents] = await Promise.all([
-          repo.listOffers({ candidateUid: profile.uid }),
-          repo.listConsentRequests({ candidateUid: profile.uid }),
-        ]);
-        const pendingOffers = offers.filter(
-          (o) => o.verificationStatus === 'PENDING' || o.verificationStatus === 'UNDER_REVIEW',
-        );
-        const verifiedOffers = offers.filter((o) => o.verificationStatus === 'VERIFIED');
-        const flaggedDuplicates = offers.filter((o) => o.duplicateFlag);
-        const pendingConsents = consents.filter((c) => c.status === 'PENDING');
-        const stalePendingOffers = pendingOffers.filter(
-          (offer) => Date.parse(offer.createdAt) < stalePendingBefore,
-        );
-        const expiringConsents = consents.filter(
-          (consent) => isConsentActive(consent) && Date.parse(consent.expiresAt) <= expiringSoonAt,
-        );
+        if (profile.role === 'CANDIDATE') {
+          const [offers, consents] = await Promise.all([
+            repo.listOffers({ candidateUid: profile.uid }),
+            repo.listConsentRequests({ candidateUid: profile.uid }),
+          ]);
+          const pendingOffers = offers.filter(
+            (o) => o.verificationStatus === 'PENDING' || o.verificationStatus === 'UNDER_REVIEW',
+          );
+          const verifiedOffers = offers.filter((o) => o.verificationStatus === 'VERIFIED');
+          const flaggedDuplicates = offers.filter((o) => o.duplicateFlag);
+          const pendingConsents = consents.filter((c) => c.status === 'PENDING');
+          const stalePendingOffers = pendingOffers.filter(
+            (offer) => Date.parse(offer.createdAt) < stalePendingBefore,
+          );
+          const expiringConsents = consents.filter(
+            (consent) =>
+              isConsentActive(consent) && Date.parse(consent.expiresAt) <= expiringSoonAt,
+          );
 
-        summary = `You have ${offers.length} offer(s): ${verifiedOffers.length} verified, ${pendingOffers.length} awaiting verification, and ${pendingConsents.length} pending compensation consent request(s).`;
+          summary = `You have ${offers.length} offer(s): ${verifiedOffers.length} verified, ${pendingOffers.length} awaiting verification, and ${pendingConsents.length} pending compensation consent request(s).`;
 
-        if (offers.length === 0) {
-          items.push({
-            title: 'Upload your first offer letter',
-            detail: 'Submit a PDF offer letter to generate a SHA-256 fingerprint, run duplicate checks, and start 5-stage verification.',
-            priority: 'high',
-            actionLabel: 'Upload Offer',
-            actionTo: '/offers/upload',
-          });
-        }
-        if (pendingConsents.length > 0) {
-          items.push({
-            title: `${pendingConsents.length} compensation access request(s) pending`,
-            detail: 'External HR teams cannot view your compensation until you explicitly approve time-limited consent. You can revoke access at any time.',
-            priority: 'high',
-            actionLabel: 'Review Consent',
-            actionTo: '/consent',
-          });
-        }
-        if (flaggedDuplicates.length > 0) {
-          items.push({
-            title: 'Duplicate document fingerprint detected',
-            detail: `${flaggedDuplicates.length} offer(s) matched an existing SHA-256 hash. Ensure you have not submitted the same letter twice.`,
-            priority: 'medium',
-            actionLabel: 'View Offers',
-            actionTo: '/dashboard/candidate',
-          });
-        }
-        if (pendingOffers.length > 0) {
-          items.push({
-            title: 'Verification in progress',
-            detail: `${pendingOffers.length} offer(s) are awaiting issuing-company HR verification. You can track lifecycle status separately.`,
-            priority: 'info',
-            actionLabel: 'Track Progress',
-            actionTo: '/dashboard/candidate',
-          });
-        }
-        if (stalePendingOffers.length > 0) {
-          items.push({
-            title: `${stalePendingOffers.length} offer(s) awaiting verification for over 7 days`,
-            detail: 'These pending offers may need follow-up with the issuing organization.',
-            priority: 'high',
-            actionLabel: 'Review Offers',
-            actionTo: '/dashboard/candidate',
-          });
-        }
-        if (expiringConsents.length > 0) {
-          items.push({
-            title: `${expiringConsents.length} compensation consent(s) expiring soon`,
-            detail: 'Review active compensation access grants that expire within the next 48 hours.',
-            priority: 'medium',
-            actionLabel: 'Manage Consent',
-            actionTo: '/consent',
-          });
-        }
-      } else if (profile.role === 'HR') {
-        const [membership, consents] = await Promise.all([
-          isVerifiedActiveOrgMember(repo, profile),
-          repo.listConsentRequests({
-            organizationId: profile.organizationId,
-            requestingHrUid: profile.uid,
-          }),
-        ]);
-        const activeConsents = consents.filter((c) => isConsentActive(c));
-        const pendingConsents = consents.filter((c) => c.status === 'PENDING');
-        const orgOffers =
-          membership.verified && profile.organizationId
-            ? await repo.listOffers({ organizationId: profile.organizationId })
-            : [];
-        const awaitingVerification = orgOffers.filter(
-          (o) => o.verificationStatus === 'PENDING' || o.verificationStatus === 'UNDER_REVIEW',
-        );
-        const stalePendingOffers = awaitingVerification.filter(
-          (offer) => Date.parse(offer.createdAt) < stalePendingBefore,
-        );
-        const expiringConsents = activeConsents.filter(
-          (consent) => Date.parse(consent.expiresAt) <= expiringSoonAt,
-        );
-
-        if (!membership.verified) {
-          summary = 'Your organization membership is pending verification. Cross-company compensation and official issuance are restricted until verified.';
-          items.push({
-            title: 'Organization verification required',
-            detail: 'Ask your Company Admin or Platform Admin to verify your organization and activate your HR permissions.',
-            priority: 'high',
-            actionLabel: 'HR Workspace',
-            actionTo: '/dashboard/hr',
-          });
-        } else {
-          summary = `Verified HR for ${membership.org?.name || 'your organization'}: ${awaitingVerification.length} org offer(s) awaiting verification, ${activeConsents.length} active candidate consent(s).`;
-          if (awaitingVerification.length > 0) {
+          if (offers.length === 0) {
             items.push({
-              title: `${awaitingVerification.length} organization offer(s) awaiting review`,
-              detail: 'Verify or reject offers issued under your organization after checking candidate details and SHA-256 document integrity.',
+              title: 'Upload your first offer letter',
+              detail:
+                'Submit a PDF offer letter to generate a SHA-256 fingerprint, run duplicate checks, and start 5-stage verification.',
               priority: 'high',
-              actionLabel: 'Review Offers',
-              actionTo: '/dashboard/hr',
+              actionLabel: 'Upload Offer',
+              actionTo: '/offers/upload',
             });
           }
-          items.push({
-            title: 'Consent-gated compensation policy',
-            detail: `You have ${activeConsents.length} active and ${pendingConsents.length} pending consent request(s). Cross-company compensation remains redacted without active candidate approval.`,
-            priority: 'info',
-            actionLabel: 'Manage Consent',
-            actionTo: '/consent',
-          });
+          if (pendingConsents.length > 0) {
+            items.push({
+              title: `${pendingConsents.length} compensation access request(s) pending`,
+              detail:
+                'External HR teams cannot view your compensation until you explicitly approve time-limited consent. You can revoke access at any time.',
+              priority: 'high',
+              actionLabel: 'Review Consent',
+              actionTo: '/consent',
+            });
+          }
+          if (flaggedDuplicates.length > 0) {
+            items.push({
+              title: 'Duplicate document fingerprint detected',
+              detail: `${flaggedDuplicates.length} offer(s) matched an existing SHA-256 hash. Ensure you have not submitted the same letter twice.`,
+              priority: 'medium',
+              actionLabel: 'View Offers',
+              actionTo: '/dashboard/candidate',
+            });
+          }
+          if (pendingOffers.length > 0) {
+            items.push({
+              title: 'Verification in progress',
+              detail: `${pendingOffers.length} offer(s) are awaiting issuing-company HR verification. You can track lifecycle status separately.`,
+              priority: 'info',
+              actionLabel: 'Track Progress',
+              actionTo: '/dashboard/candidate',
+            });
+          }
           if (stalePendingOffers.length > 0) {
             items.push({
-              title: `${stalePendingOffers.length} offer(s) awaiting review for over 7 days`,
-              detail: 'Prioritize older pending verification work to prevent avoidable delays.',
+              title: `${stalePendingOffers.length} offer(s) awaiting verification for over 7 days`,
+              detail: 'These pending offers may need follow-up with the issuing organization.',
               priority: 'high',
               actionLabel: 'Review Offers',
-              actionTo: '/dashboard/hr',
+              actionTo: '/dashboard/candidate',
             });
           }
           if (expiringConsents.length > 0) {
             items.push({
-              title: `${expiringConsents.length} consent(s) expiring soon`,
-              detail: 'Compensation access ends automatically when these candidate-approved grants expire.',
+              title: `${expiringConsents.length} compensation consent(s) expiring soon`,
+              detail:
+                'Review active compensation access grants that expire within the next 48 hours.',
               priority: 'medium',
               actionLabel: 'Manage Consent',
               actionTo: '/consent',
             });
           }
-        }
-      } else if (profile.role === 'COMPANY_ADMIN') {
-        const membership = await isVerifiedActiveOrgMember(repo, profile);
-        const orgOffers =
-          membership.verified && profile.organizationId
-            ? await repo.listOffers({ organizationId: profile.organizationId })
-            : [];
-        const awaitingVerification = orgOffers.filter(
-          (o) => o.verificationStatus === 'PENDING' || o.verificationStatus === 'UNDER_REVIEW',
-        );
+        } else if (profile.role === 'HR') {
+          const [membership, consents] = await Promise.all([
+            isVerifiedActiveOrgMember(repo, profile),
+            repo.listConsentRequests({
+              organizationId: profile.organizationId,
+              requestingHrUid: profile.uid,
+            }),
+          ]);
+          const activeConsents = consents.filter((c) => isConsentActive(c));
+          const pendingConsents = consents.filter((c) => c.status === 'PENDING');
+          const orgOffers =
+            membership.verified && profile.organizationId
+              ? await repo.listOffers({ organizationId: profile.organizationId })
+              : [];
+          const awaitingVerification = orgOffers.filter(
+            (o) => o.verificationStatus === 'PENDING' || o.verificationStatus === 'UNDER_REVIEW',
+          );
+          const stalePendingOffers = awaitingVerification.filter(
+            (offer) => Date.parse(offer.createdAt) < stalePendingBefore,
+          );
+          const expiringConsents = activeConsents.filter(
+            (consent) => Date.parse(consent.expiresAt) <= expiringSoonAt,
+          );
 
-        if (!membership.verified) {
-          summary = 'Your company verification is pending. Complete organization verification to authorize HR staff and verify offers.';
-          items.push({
-            title: 'Complete organization verification',
-            detail: 'Submit your corporate domain and registration details for Platform Admin review.',
-            priority: 'high',
-            actionLabel: 'Org Verification',
-            actionTo: '/organization/verification',
-          });
-        } else {
-          summary = `${membership.org?.name || 'Organization'} is verified: ${orgOffers.length} total offer(s), ${awaitingVerification.length} awaiting verification.`;
-          if (awaitingVerification.length > 0) {
+          if (!membership.verified) {
+            summary =
+              'Your organization membership is pending verification. Cross-company compensation and official issuance are restricted until verified.';
             items.push({
-              title: `${awaitingVerification.length} offer(s) awaiting verification`,
-              detail: 'Review pending candidate-submitted offers claiming your organization.',
+              title: 'Organization verification required',
+              detail:
+                'Ask your Company Admin or Platform Admin to verify your organization and activate your HR permissions.',
               priority: 'high',
-              actionLabel: 'Company Workspace',
+              actionLabel: 'HR Workspace',
+              actionTo: '/dashboard/hr',
+            });
+          } else {
+            summary = `Verified HR for ${membership.org?.name || 'your organization'}: ${awaitingVerification.length} org offer(s) awaiting verification, ${activeConsents.length} active candidate consent(s).`;
+            if (awaitingVerification.length > 0) {
+              items.push({
+                title: `${awaitingVerification.length} organization offer(s) awaiting review`,
+                detail:
+                  'Verify or reject offers issued under your organization after checking candidate details and SHA-256 document integrity.',
+                priority: 'high',
+                actionLabel: 'Review Offers',
+                actionTo: '/dashboard/hr',
+              });
+            }
+            items.push({
+              title: 'Consent-gated compensation policy',
+              detail: `You have ${activeConsents.length} active and ${pendingConsents.length} pending consent request(s). Cross-company compensation remains redacted without active candidate approval.`,
+              priority: 'info',
+              actionLabel: 'Manage Consent',
+              actionTo: '/consent',
+            });
+            if (stalePendingOffers.length > 0) {
+              items.push({
+                title: `${stalePendingOffers.length} offer(s) awaiting review for over 7 days`,
+                detail: 'Prioritize older pending verification work to prevent avoidable delays.',
+                priority: 'high',
+                actionLabel: 'Review Offers',
+                actionTo: '/dashboard/hr',
+              });
+            }
+            if (expiringConsents.length > 0) {
+              items.push({
+                title: `${expiringConsents.length} consent(s) expiring soon`,
+                detail:
+                  'Compensation access ends automatically when these candidate-approved grants expire.',
+                priority: 'medium',
+                actionLabel: 'Manage Consent',
+                actionTo: '/consent',
+              });
+            }
+          }
+        } else if (profile.role === 'COMPANY_ADMIN') {
+          const membership = await isVerifiedActiveOrgMember(repo, profile);
+          const orgOffers =
+            membership.verified && profile.organizationId
+              ? await repo.listOffers({ organizationId: profile.organizationId })
+              : [];
+          const awaitingVerification = orgOffers.filter(
+            (o) => o.verificationStatus === 'PENDING' || o.verificationStatus === 'UNDER_REVIEW',
+          );
+
+          if (!membership.verified) {
+            summary =
+              'Your company verification is pending. Complete organization verification to authorize HR staff and verify offers.';
+            items.push({
+              title: 'Complete organization verification',
+              detail:
+                'Submit your corporate domain and registration details for Platform Admin review.',
+              priority: 'high',
+              actionLabel: 'Org Verification',
+              actionTo: '/organization/verification',
+            });
+          } else {
+            summary = `${membership.org?.name || 'Organization'} is verified: ${orgOffers.length} total offer(s), ${awaitingVerification.length} awaiting verification.`;
+            if (awaitingVerification.length > 0) {
+              items.push({
+                title: `${awaitingVerification.length} offer(s) awaiting verification`,
+                detail: 'Review pending candidate-submitted offers claiming your organization.',
+                priority: 'high',
+                actionLabel: 'Company Workspace',
+                actionTo: '/dashboard/company',
+              });
+            }
+            items.push({
+              title: 'Manage authorized HR staff',
+              detail:
+                'Audit active HR permissions (canVerifyOffers / canIssueOffers) in your organization workspace.',
+              priority: 'info',
+              actionLabel: 'Manage Team',
               actionTo: '/dashboard/company',
             });
           }
+        } else if (profile.role === 'PLACEMENT_COORDINATOR') {
+          const inputs = await getCachedAnalyticsInputs(repo);
+          const overview = computeAnalyticsOverview(inputs);
+          summary = `Cohort overview: ${overview.totalVerifiedOffers} verified of ${overview.totalSubmittedOffers} submitted offers across ${overview.verifiedCompanies} verified companies.`;
           items.push({
-            title: 'Manage authorized HR staff',
-            detail: 'Audit active HR permissions (canVerifyOffers / canIssueOffers) in your organization workspace.',
+            title: 'Privacy-preserving cohort analytics',
+            detail:
+              'Individual candidate identities and small cohorts (n < 3) are automatically suppressed to protect compensation privacy.',
             priority: 'info',
-            actionLabel: 'Manage Team',
-            actionTo: '/dashboard/company',
+            actionLabel: 'View Analytics',
+            actionTo: '/analytics',
           });
+          if (overview.pendingVerification > 0) {
+            items.push({
+              title: `${overview.pendingVerification} offer(s) pending verification`,
+              detail: 'Monitor overall verification turnaround times on your Placement Overview.',
+              priority: 'medium',
+              actionLabel: 'Placement Overview',
+              actionTo: '/dashboard/coordinator',
+            });
+          }
+        } else if (profile.role === 'PLATFORM_ADMIN') {
+          const [stats, bundle] = await Promise.all([
+            repo.getAdminOverviewStats(),
+            repo.listInvestigationsBundle(),
+          ]);
+          const unverifiedEvidence = bundle.evidenceRecords.filter((e) => !e.verifiedByAdmin);
+          summary = `Governance queue: ${stats.openFraudReports} open fraud report(s), ${unverifiedEvidence.length} unverified evidence item(s), ${stats.pendingOrgVerifications} pending org(s), ${stats.pendingAppeals} pending appeal(s).`;
+
+          if (unverifiedEvidence.length > 0) {
+            items.push({
+              title: `${unverifiedEvidence.length} evidence item(s) require independent verification`,
+              detail:
+                'Blacklist decisions require independently verified evidence with a SHA-256 attachment or forensic log. Self-verification is blocked.',
+              priority: 'high',
+              actionLabel: 'Investigations',
+              actionTo: '/investigations',
+            });
+          }
+          if (stats.pendingOrgVerifications > 0) {
+            items.push({
+              title: `${stats.pendingOrgVerifications} organization(s) awaiting verification`,
+              detail:
+                'Verify corporate domain and registration details before granting HR issuance privileges.',
+              priority: 'high',
+              actionLabel: 'Verify Orgs',
+              actionTo: '/organization/verification',
+            });
+          }
+          if (stats.pendingAppeals > 0) {
+            items.push({
+              title: `${stats.pendingAppeals} appeal(s) awaiting adjudication`,
+              detail:
+                'Review appellant statements and supporting evidence before upholding or denying.',
+              priority: 'medium',
+              actionLabel: 'Review Appeals',
+              actionTo: '/appeals',
+            });
+          }
         }
-      } else if (profile.role === 'PLACEMENT_COORDINATOR') {
-        const inputs = await getCachedAnalyticsInputs(repo);
-        const overview = computeAnalyticsOverview(inputs);
-        summary = `Cohort overview: ${overview.totalVerifiedOffers} verified of ${overview.totalSubmittedOffers} submitted offers across ${overview.verifiedCompanies} verified companies.`;
-        items.push({
-          title: 'Privacy-preserving cohort analytics',
-          detail: 'Individual candidate identities and small cohorts (n < 3) are automatically suppressed to protect compensation privacy.',
-          priority: 'info',
-          actionLabel: 'View Analytics',
-          actionTo: '/analytics',
+
+        const priorityRank = { high: 0, medium: 1, info: 2 };
+        items.sort((a, b) => priorityRank[a.priority] - priorityRank[b.priority]);
+
+        res.json({
+          role: profile.role,
+          summary,
+          advisoryNotice,
+          items,
         });
-        if (overview.pendingVerification > 0) {
-          items.push({
-            title: `${overview.pendingVerification} offer(s) pending verification`,
-            detail: 'Monitor overall verification turnaround times on your Placement Overview.',
-            priority: 'medium',
-            actionLabel: 'Placement Overview',
-            actionTo: '/dashboard/coordinator',
-          });
-        }
-      } else if (profile.role === 'PLATFORM_ADMIN') {
-        const [stats, bundle] = await Promise.all([
-          repo.getAdminOverviewStats(),
-          repo.listInvestigationsBundle(),
-        ]);
-        const unverifiedEvidence = bundle.evidenceRecords.filter((e) => !e.verifiedByAdmin);
-        summary = `Governance queue: ${stats.openFraudReports} open fraud report(s), ${unverifiedEvidence.length} unverified evidence item(s), ${stats.pendingOrgVerifications} pending org(s), ${stats.pendingAppeals} pending appeal(s).`;
-
-        if (unverifiedEvidence.length > 0) {
-          items.push({
-            title: `${unverifiedEvidence.length} evidence item(s) require independent verification`,
-            detail: 'Blacklist decisions require independently verified evidence with a SHA-256 attachment or forensic log. Self-verification is blocked.',
-            priority: 'high',
-            actionLabel: 'Investigations',
-            actionTo: '/investigations',
-          });
-        }
-        if (stats.pendingOrgVerifications > 0) {
-          items.push({
-            title: `${stats.pendingOrgVerifications} organization(s) awaiting verification`,
-            detail: 'Verify corporate domain and registration details before granting HR issuance privileges.',
-            priority: 'high',
-            actionLabel: 'Verify Orgs',
-            actionTo: '/organization/verification',
-          });
-        }
-        if (stats.pendingAppeals > 0) {
-          items.push({
-            title: `${stats.pendingAppeals} appeal(s) awaiting adjudication`,
-            detail: 'Review appellant statements and supporting evidence before upholding or denying.',
-            priority: 'medium',
-            actionLabel: 'Review Appeals',
-            actionTo: '/appeals',
-          });
-        }
+      } catch (err) {
+        next(err);
       }
-
-      const priorityRank = { high: 0, medium: 1, info: 2 };
-      items.sort((a, b) => priorityRank[a.priority] - priorityRank[b.priority]);
-
-      res.json({
-        role: profile.role,
-        summary,
-        advisoryNotice,
-        items,
-      });
-    } catch (err) {
-      next(err);
-    }
-  });
+    },
+  );
 
   // Analytics (real timestamps, multi-currency grouped, privacy cohort threshold >= 3)
-  app.get('/api/analytics/overview', authenticate, requireProfile, async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-    try {
-      const repo = repoFor(req.authContext!);
-      const inputs = await getCachedAnalyticsInputs(repo);
-      const overview = computeAnalyticsOverview(inputs);
-      res.json({ overview });
-    } catch (err) {
-      next(err);
-    }
-  });
+  app.get(
+    '/api/analytics/overview',
+    authenticate,
+    requireProfile,
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const repo = repoFor(req.authContext!);
+        const inputs = await getCachedAnalyticsInputs(repo);
+        const overview = computeAnalyticsOverview(inputs);
+        res.json({ overview });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
 
-  app.get('/api/analytics/compensation', authenticate, requireProfile, async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-    try {
-      const repo = repoFor(req.authContext!);
-      const offers = await repo.listOffers();
-      const compensation = computeCompensationAnalytics(offers, {
-        company: typeof req.query.company === 'string' ? req.query.company : undefined,
-        role: typeof req.query.role === 'string' ? req.query.role : undefined,
-        location: typeof req.query.location === 'string' ? req.query.location : undefined,
-        experienceLevel:
-          typeof req.query.experienceLevel === 'string' ? req.query.experienceLevel : undefined,
-        currency: typeof req.query.currency === 'string' ? req.query.currency : undefined,
-      });
-      res.json({ compensation });
-    } catch (err) {
-      next(err);
-    }
-  });
+  app.get(
+    '/api/analytics/compensation',
+    authenticate,
+    requireProfile,
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const repo = repoFor(req.authContext!);
+        const offers = await repo.listOffers();
+        const compensation = computeCompensationAnalytics(offers, {
+          company: typeof req.query.company === 'string' ? req.query.company : undefined,
+          role: typeof req.query.role === 'string' ? req.query.role : undefined,
+          location: typeof req.query.location === 'string' ? req.query.location : undefined,
+          experienceLevel:
+            typeof req.query.experienceLevel === 'string' ? req.query.experienceLevel : undefined,
+          currency: typeof req.query.currency === 'string' ? req.query.currency : undefined,
+        });
+        res.json({ compensation });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
 
   // Notifications
-  app.get('/api/notifications', authenticate, requireProfile, async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-    try {
-      const ctx = req.authContext!;
-      const repo = repoFor(ctx);
-      const notifications = await repo.listNotifications(ctx.uid);
-      res.json({ notifications });
-    } catch (err) {
-      next(err);
-    }
-  });
-
-  app.patch('/api/notifications/:id/read', authenticate, requireProfile, async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-    try {
-      const ctx = req.authContext!;
-      const repo = repoFor(ctx);
-      const notif = await repo.markNotificationRead(String(req.params.id || ''), ctx.uid);
-      if (!notif) {
-        res.status(404).json({ error: 'Notification not found.', code: 'NOT_FOUND' });
-        return;
+  app.get(
+    '/api/notifications',
+    authenticate,
+    requireProfile,
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const ctx = req.authContext!;
+        const repo = repoFor(ctx);
+        const notifications = await repo.listNotifications(ctx.uid);
+        res.json({ notifications });
+      } catch (err) {
+        next(err);
       }
-      res.json({ notification: notif });
-    } catch (err) {
-      next(err);
-    }
-  });
+    },
+  );
+
+  app.patch(
+    '/api/notifications/:id/read',
+    authenticate,
+    requireProfile,
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const ctx = req.authContext!;
+        const repo = repoFor(ctx);
+        const notif = await repo.markNotificationRead(String(req.params.id || ''), ctx.uid);
+        if (!notif) {
+          res.status(404).json({ error: 'Notification not found.', code: 'NOT_FOUND' });
+          return;
+        }
+        res.json({ notification: notif });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
 
   // Audit Logs (Admin sees all; ordinary users see only their own)
-  app.get('/api/audit-logs/me', authenticate, requireProfile, async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-    try {
-      const ctx = req.authContext!;
-      const repo = repoFor(ctx);
-      const auditLogs = await repo.listAuditLogs({ actorUid: ctx.uid, limit: 100 });
-      res.json({ auditLogs });
-    } catch (err) {
-      next(err);
-    }
-  });
+  app.get(
+    '/api/audit-logs/me',
+    authenticate,
+    requireProfile,
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const ctx = req.authContext!;
+        const repo = repoFor(ctx);
+        const auditLogs = await repo.listAuditLogs({ actorUid: ctx.uid, limit: 100 });
+        res.json({ auditLogs });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
 
   app.get(
     '/api/admin/overview',

@@ -101,7 +101,9 @@ describe('OfferTrust Core Domain Unit Tests', () => {
     expect(hashA).toBe(hashB);
 
     expect(validatePdfSignature(pdf, 5 * 1024 * 1024).valid).toBe(true);
-    expect(validatePdfSignature(Buffer.from('<html>not a pdf</html>'), 5 * 1024 * 1024).valid).toBe(false);
+    expect(validatePdfSignature(Buffer.from('<html>not a pdf</html>'), 5 * 1024 * 1024).valid).toBe(
+      false,
+    );
   });
 
   it('detects normalized document text similarity without false positives on distinct texts', () => {
@@ -256,8 +258,16 @@ describe('OfferTrust Analytics Accuracy & Privacy Suppression Tests', () => {
     expect(pendingOnly.decidedOfferCount).toBe(0);
 
     const offers: Offer[] = [
-      makeOffer({ id: 'o1', verificationStatus: 'VERIFIED', createdAt: '2026-11-01T00:00:00.000Z' }),
-      makeOffer({ id: 'o2', verificationStatus: 'REJECTED', createdAt: '2026-11-02T00:00:00.000Z' }),
+      makeOffer({
+        id: 'o1',
+        verificationStatus: 'VERIFIED',
+        createdAt: '2026-11-01T00:00:00.000Z',
+      }),
+      makeOffer({
+        id: 'o2',
+        verificationStatus: 'REJECTED',
+        createdAt: '2026-11-02T00:00:00.000Z',
+      }),
     ];
     const reqs: VerificationRequest[] = [
       {
@@ -314,19 +324,58 @@ describe('OfferTrust Analytics Accuracy & Privacy Suppression Tests', () => {
   it('groups compensation strictly by currency and suppresses cohorts smaller than 3', () => {
     const offers: Offer[] = [
       // 3 USD Backend Engineer offers -> exposed
-      makeOffer({ id: 'u1', jobTitle: 'Backend Engineer', currency: 'USD', annualCtc: 160000, fixedCompensation: 140000, variableCompensation: 20000 }),
-      makeOffer({ id: 'u2', jobTitle: 'Backend Engineer', currency: 'USD', annualCtc: 180000, fixedCompensation: 150000, variableCompensation: 30000 }),
-      makeOffer({ id: 'u3', jobTitle: 'Backend Engineer', currency: 'USD', annualCtc: 200000, fixedCompensation: 160000, variableCompensation: 40000 }),
+      makeOffer({
+        id: 'u1',
+        jobTitle: 'Backend Engineer',
+        currency: 'USD',
+        annualCtc: 160000,
+        fixedCompensation: 140000,
+        variableCompensation: 20000,
+      }),
+      makeOffer({
+        id: 'u2',
+        jobTitle: 'Backend Engineer',
+        currency: 'USD',
+        annualCtc: 180000,
+        fixedCompensation: 150000,
+        variableCompensation: 30000,
+      }),
+      makeOffer({
+        id: 'u3',
+        jobTitle: 'Backend Engineer',
+        currency: 'USD',
+        annualCtc: 200000,
+        fixedCompensation: 160000,
+        variableCompensation: 40000,
+      }),
       // 2 INR Backend Engineer offers -> separate currency group AND suppressed (n < 3)
-      makeOffer({ id: 'i1', jobTitle: 'Backend Engineer', currency: 'INR', annualCtc: 3200000, fixedCompensation: 2800000, variableCompensation: 400000 }),
-      makeOffer({ id: 'i2', jobTitle: 'Backend Engineer', currency: 'INR', annualCtc: 3600000, fixedCompensation: 3100000, variableCompensation: 500000 }),
+      makeOffer({
+        id: 'i1',
+        jobTitle: 'Backend Engineer',
+        currency: 'INR',
+        annualCtc: 3200000,
+        fixedCompensation: 2800000,
+        variableCompensation: 400000,
+      }),
+      makeOffer({
+        id: 'i2',
+        jobTitle: 'Backend Engineer',
+        currency: 'INR',
+        annualCtc: 3600000,
+        fixedCompensation: 3100000,
+        variableCompensation: 500000,
+      }),
     ];
 
     const result = computeCompensationAnalytics(offers);
     expect(result.privacyCohortThreshold).toBe(3);
 
-    const usdRole = result.byRole.find((r) => r.roleTitle === 'Backend Engineer' && r.currency === 'USD');
-    const inrRole = result.byRole.find((r) => r.roleTitle === 'Backend Engineer' && r.currency === 'INR');
+    const usdRole = result.byRole.find(
+      (r) => r.roleTitle === 'Backend Engineer' && r.currency === 'USD',
+    );
+    const inrRole = result.byRole.find(
+      (r) => r.roleTitle === 'Backend Engineer' && r.currency === 'INR',
+    );
 
     expect(usdRole).toBeDefined();
     expect(usdRole?.suppressed).toBe(false);
@@ -351,17 +400,17 @@ describe('OfferTrust Production Configuration & Private GCS Validation Tests', (
       validateServerConfig(makeBaseProdConfig({ storageDriver: 'gcs', gcsBucketName: '' })),
     ).toThrow(/GCS_BUCKET_NAME/);
 
-    expect(() =>
-      validateServerConfig(makeBaseProdConfig({ databaseDriver: 'memory' })),
-    ).toThrow(/DATABASE_DRIVER/);
+    expect(() => validateServerConfig(makeBaseProdConfig({ databaseDriver: 'memory' }))).toThrow(
+      /DATABASE_DRIVER/,
+    );
 
     expect(() =>
       validateServerConfig(makeBaseProdConfig({ sessionSigningSecret: 'too-short' })),
     ).toThrow(/SESSION_SIGNING_SECRET/);
 
-    expect(() =>
-      validateServerConfig(makeBaseProdConfig({ allowedCorsOrigins: ['*'] })),
-    ).toThrow(/ALLOWED_CORS_ORIGINS/);
+    expect(() => validateServerConfig(makeBaseProdConfig({ allowedCorsOrigins: ['*'] }))).toThrow(
+      /ALLOWED_CORS_ORIGINS/,
+    );
 
     expect(() =>
       validateServerConfig(makeBaseProdConfig({ bootstrapAdminEmails: ['not-an-email'] })),
@@ -401,6 +450,8 @@ describe('OfferTrust Production Configuration & Private GCS Validation Tests', (
       StorageUnavailableError,
     );
     await expect(adapter.exists('safe-doc.pdf')).rejects.toThrow(StorageUnavailableError);
-    await expect(() => adapter.putPrivateObject('../escape.pdf', Buffer.from('%PDF'))).rejects.toThrow();
+    await expect(() =>
+      adapter.putPrivateObject('../escape.pdf', Buffer.from('%PDF')),
+    ).rejects.toThrow();
   });
 });

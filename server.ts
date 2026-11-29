@@ -47,10 +47,7 @@ async function startServer() {
     );
 
     if (config.isProduction) {
-      Promise.all([
-        productionRepo.checkHealth(),
-        storage.checkHealth(),
-      ])
+      Promise.all([productionRepo.checkHealth(), storage.checkHealth()])
         .then(([dbHealth, storageHealth]) => {
           if (!dbHealth.ok) {
             console.warn(`[STARTUP ADVISORY] Database health check: ${dbHealth.message}`);

@@ -1,10 +1,4 @@
-import type {
-  ConsentRequest,
-  Offer,
-  OfferStatus,
-  UserRole,
-  VerificationStatus,
-} from './types.ts';
+import type { ConsentRequest, Offer, OfferStatus, UserRole, VerificationStatus } from './types.ts';
 
 export interface CompensationValidationResult {
   valid: boolean;
@@ -16,11 +10,7 @@ export interface CompensationValidationResult {
 }
 
 export type OfferSearchField =
-  | 'internalOfferId'
-  | 'externalOfferCode'
-  | 'companyName'
-  | 'jobTitle'
-  | 'candidateName';
+  'internalOfferId' | 'externalOfferCode' | 'companyName' | 'jobTitle' | 'candidateName';
 
 export function matchesOfferSearch(
   offer: Pick<Offer, OfferSearchField>,
@@ -147,7 +137,8 @@ export function validateVerificationTransition(params: {
     if (!offerOrgId || !actorOrgId || actorOrgId !== offerOrgId) {
       return {
         allowed: false,
-        reason: 'Cross-organization offer verification is prohibited without explicit authorization.',
+        reason:
+          'Cross-organization offer verification is prohibited without explicit authorization.',
       };
     }
     if (actorRole === 'HR' && !canVerifyOffers) {
@@ -281,8 +272,21 @@ export type PermissionAction =
   | 'MANAGE_ORG';
 
 const ROLE_PERMISSION_MATRIX: Record<UserRole, PermissionAction[]> = {
-  CANDIDATE: ['UPLOAD_OFFER', 'APPROVE_CONSENT', 'SUBMIT_FRAUD_REPORT', 'SUBMIT_APPEAL', 'VIEW_ANALYTICS'],
-  HR: ['VERIFY_OFFER', 'ISSUE_OFFER', 'REQUEST_CONSENT', 'SUBMIT_FRAUD_REPORT', 'SUBMIT_APPEAL', 'VIEW_ANALYTICS'],
+  CANDIDATE: [
+    'UPLOAD_OFFER',
+    'APPROVE_CONSENT',
+    'SUBMIT_FRAUD_REPORT',
+    'SUBMIT_APPEAL',
+    'VIEW_ANALYTICS',
+  ],
+  HR: [
+    'VERIFY_OFFER',
+    'ISSUE_OFFER',
+    'REQUEST_CONSENT',
+    'SUBMIT_FRAUD_REPORT',
+    'SUBMIT_APPEAL',
+    'VIEW_ANALYTICS',
+  ],
   COMPANY_ADMIN: [
     'VERIFY_OFFER',
     'ISSUE_OFFER',

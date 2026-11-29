@@ -49,22 +49,22 @@ gcloud storage buckets create gs://offertrust-private-vault \
 
 Configure all variables in Cloud Run (never commit `.env` or secrets):
 
-| Variable | Required in Production | Description |
-| :--- | :--- | :--- |
-| `PORT` | Auto by Cloud Run | Server listening port (`0.0.0.0:$PORT`, defaults to `3000`) |
-| `NODE_ENV` | Yes (`production`) | Enforces production hardening and serves built `dist/` SPA |
-| `DATABASE_DRIVER` | Yes (`firestore`) | Authoritative Cloud Firestore repository (`firebase-admin/firestore`) |
-| `FIREBASE_PROJECT_ID` | Optional override | Overrides `projectId` from `firebase-applet-config.json` |
-| `FIRESTORE_DATABASE_ID` | Optional override | Overrides `firestoreDatabaseId` from `firebase-applet-config.json` |
-| `STORAGE_DRIVER` | Yes (`gcs`) | Private Google Cloud Storage adapter |
-| `GCS_BUCKET_NAME` | Yes | Private GCS bucket name (fail-closed if missing) |
-| `GEMINI_API_KEY` | Yes | Server-side Gemini API key (Secret Manager) |
-| `SESSION_SIGNING_SECRET` | Yes if demo enabled | 32+ character random HMAC secret (Secret Manager) |
-| `BOOTSTRAP_ADMIN_EMAILS` | Recommended | Comma-separated verified emails provisioned as `PLATFORM_ADMIN` |
-| `ALLOWED_CORS_ORIGINS` | Yes | Exact comma-separated allowed browser origins (no `*` wildcards) |
-| `ENABLE_DEMO_MODE` | Recommended (`false`) | Disables demo sandbox endpoints and tokens in production |
-| `FIREBASE_CHECK_REVOKED_TOKENS` | Recommended (`true`) | Verifies Firebase ID tokens against revocation list |
-| `MAX_PDF_UPLOAD_BYTES` | Optional | Max PDF upload size in bytes (default `5242880` = 5 MB) |
+| Variable                        | Required in Production | Description                                                           |
+| :------------------------------ | :--------------------- | :-------------------------------------------------------------------- |
+| `PORT`                          | Auto by Cloud Run      | Server listening port (`0.0.0.0:$PORT`, defaults to `3000`)           |
+| `NODE_ENV`                      | Yes (`production`)     | Enforces production hardening and serves built `dist/` SPA            |
+| `DATABASE_DRIVER`               | Yes (`firestore`)      | Authoritative Cloud Firestore repository (`firebase-admin/firestore`) |
+| `FIREBASE_PROJECT_ID`           | Optional override      | Overrides `projectId` from `firebase-applet-config.json`              |
+| `FIRESTORE_DATABASE_ID`         | Optional override      | Overrides `firestoreDatabaseId` from `firebase-applet-config.json`    |
+| `STORAGE_DRIVER`                | Yes (`gcs`)            | Private Google Cloud Storage adapter                                  |
+| `GCS_BUCKET_NAME`               | Yes                    | Private GCS bucket name (fail-closed if missing)                      |
+| `GEMINI_API_KEY`                | Yes                    | Server-side Gemini API key (Secret Manager)                           |
+| `SESSION_SIGNING_SECRET`        | Yes if demo enabled    | 32+ character random HMAC secret (Secret Manager)                     |
+| `BOOTSTRAP_ADMIN_EMAILS`        | Recommended            | Comma-separated verified emails provisioned as `PLATFORM_ADMIN`       |
+| `ALLOWED_CORS_ORIGINS`          | Yes                    | Exact comma-separated allowed browser origins (no `*` wildcards)      |
+| `ENABLE_DEMO_MODE`              | Recommended (`false`)  | Disables demo sandbox endpoints and tokens in production              |
+| `FIREBASE_CHECK_REVOKED_TOKENS` | Recommended (`true`)   | Verifies Firebase ID tokens against revocation list                   |
+| `MAX_PDF_UPLOAD_BYTES`          | Optional               | Max PDF upload size in bytes (default `5242880` = 5 MB)               |
 
 ## 5. Deploy Firestore Rules & Indexes
 

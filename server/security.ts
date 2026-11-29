@@ -103,17 +103,11 @@ export function signDemoToken(
     exp: Math.floor(Date.now() / 1000) + ttlSeconds,
   };
   const encodedPayload = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
-  const signature = crypto
-    .createHmac('sha256', secret)
-    .update(encodedPayload)
-    .digest('base64url');
+  const signature = crypto.createHmac('sha256', secret).update(encodedPayload).digest('base64url');
   return `demo.${encodedPayload}.${signature}`;
 }
 
-export function verifyDemoToken(
-  token: string,
-  explicitSecret?: string,
-): DemoTokenPayload | null {
+export function verifyDemoToken(token: string, explicitSecret?: string): DemoTokenPayload | null {
   const secret = resolveSigningSecret(explicitSecret);
   if (!secret) {
     return null;

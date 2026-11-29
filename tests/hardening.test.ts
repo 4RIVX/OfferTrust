@@ -23,25 +23,46 @@ describe('Production Storage Security', () => {
   it('rejects production startup when STORAGE_DRIVER is not gcs', () => {
     const config = loadServerConfig({ databaseDriver: 'firestore', storageDriver: 'local' });
     // Simulate production
-    const prodConfig = { ...config, isProduction: true, nodeEnv: 'production', databaseDriver: 'firestore' as const, storageDriver: 'local' as const, firebase: { projectId: 'test-project', firestoreDatabaseId: '(default)' }, allowedCorsOrigins: ['https://app.example.com'], sessionSigningSecret: 'a'.repeat(32) };
+    const prodConfig = {
+      ...config,
+      isProduction: true,
+      nodeEnv: 'production',
+      databaseDriver: 'firestore' as const,
+      storageDriver: 'local' as const,
+      firebase: { projectId: 'test-project', firestoreDatabaseId: '(default)' },
+      allowedCorsOrigins: ['https://app.example.com'],
+      sessionSigningSecret: 'a'.repeat(32),
+    };
     expect(() => validateServerConfig(prodConfig)).toThrow('STORAGE_DRIVER=gcs');
   });
 
   it('rejects production startup when GCS_BUCKET_NAME is missing with gcs driver', () => {
     const config = loadServerConfig({ databaseDriver: 'firestore', storageDriver: 'gcs' });
-    const prodConfig = { ...config, isProduction: true, nodeEnv: 'production', databaseDriver: 'firestore' as const, storageDriver: 'gcs' as const, gcsBucketName: '', firebase: { projectId: 'test-project', firestoreDatabaseId: '(default)' }, allowedCorsOrigins: ['https://app.example.com'], sessionSigningSecret: 'a'.repeat(32) };
+    const prodConfig = {
+      ...config,
+      isProduction: true,
+      nodeEnv: 'production',
+      databaseDriver: 'firestore' as const,
+      storageDriver: 'gcs' as const,
+      gcsBucketName: '',
+      firebase: { projectId: 'test-project', firestoreDatabaseId: '(default)' },
+      allowedCorsOrigins: ['https://app.example.com'],
+      sessionSigningSecret: 'a'.repeat(32),
+    };
     expect(() => validateServerConfig(prodConfig)).toThrow('GCS_BUCKET_NAME');
   });
 
   it('GCS health check fails when Uniform Bucket-Level Access or Public Access Prevention is disabled', async () => {
     const mockBucketMissingPap = {
       exists: async () => [true],
-      getMetadata: async () => [{
-        iamConfiguration: {
-          uniformBucketLevelAccess: { enabled: true },
-          publicAccessPrevention: 'inherited',
+      getMetadata: async () => [
+        {
+          iamConfiguration: {
+            uniformBucketLevelAccess: { enabled: true },
+            publicAccessPrevention: 'inherited',
+          },
         },
-      }],
+      ],
     } as unknown as Bucket;
 
     const adapter1 = new GcsPrivateStorageAdapter('test-bucket', mockBucketMissingPap);
@@ -51,12 +72,14 @@ describe('Production Storage Security', () => {
 
     const mockBucketMissingUbla = {
       exists: async () => [true],
-      getMetadata: async () => [{
-        iamConfiguration: {
-          uniformBucketLevelAccess: { enabled: false },
-          publicAccessPrevention: 'enforced',
+      getMetadata: async () => [
+        {
+          iamConfiguration: {
+            uniformBucketLevelAccess: { enabled: false },
+            publicAccessPrevention: 'enforced',
+          },
         },
-      }],
+      ],
     } as unknown as Bucket;
 
     const adapter2 = new GcsPrivateStorageAdapter('test-bucket', mockBucketMissingUbla);
@@ -66,12 +89,14 @@ describe('Production Storage Security', () => {
 
     const mockBucketHardened = {
       exists: async () => [true],
-      getMetadata: async () => [{
-        iamConfiguration: {
-          uniformBucketLevelAccess: { enabled: true },
-          publicAccessPrevention: 'enforced',
+      getMetadata: async () => [
+        {
+          iamConfiguration: {
+            uniformBucketLevelAccess: { enabled: true },
+            publicAccessPrevention: 'enforced',
+          },
         },
-      }],
+      ],
     } as unknown as Bucket;
 
     const adapter3 = new GcsPrivateStorageAdapter('test-bucket', mockBucketHardened);
@@ -131,7 +156,7 @@ describe('Candidate Privacy - Cross-Company HR Search', () => {
       // Cross-org offers without consent should not appear
       expect(
         offer.organizationId === undefined || // own org
-        offer.candidateName !== undefined // has visibility
+          offer.candidateName !== undefined, // has visibility
       ).toBe(true);
     }
   });
@@ -277,7 +302,11 @@ describe('Evidence Integrity - Verification Workflow', () => {
     const evForm = new FormData();
     evForm.append('evidenceType', 'FORENSIC_EMAIL_HEADERS');
     evForm.append('summary', 'Raw DKIM/SPF header file from candidate inbox.');
-    evForm.append('file', new Blob(['Authentication-Results: spf=fail dkim=fail'], { type: 'text/plain' }), 'headers.txt');
+    evForm.append(
+      'file',
+      new Blob(['Authentication-Results: spf=fail dkim=fail'], { type: 'text/plain' }),
+      'headers.txt',
+    );
     const fileEvRes = await fetch(
       `${baseUrl}/api/investigations/${reportJson.investigation.id}/evidence`,
       {
@@ -288,7 +317,12 @@ describe('Evidence Integrity - Verification Workflow', () => {
     );
     expect(fileEvRes.status).toBe(201);
     const fileEvJson = (await fileEvRes.json()) as {
-      evidenceRecord: { id: string; attachmentSha256?: string; attachmentStorageKey?: string; verifiedByAdmin: boolean };
+      evidenceRecord: {
+        id: string;
+        attachmentSha256?: string;
+        attachmentStorageKey?: string;
+        verifiedByAdmin: boolean;
+      };
     };
     expect(fileEvJson.evidenceRecord.attachmentSha256).toMatch(/^[a-f0-9]{64}$/);
     expect(fileEvJson.evidenceRecord.attachmentStorageKey).toBeDefined();
@@ -347,7 +381,11 @@ describe('Duplicate Detection Efficiency', () => {
 
     // Upload first document
     const form1 = new FormData();
-    form1.append('file', new Blob([new Uint8Array(pdfBuf)], { type: 'application/pdf' }), 'offer1.pdf');
+    form1.append(
+      'file',
+      new Blob([new Uint8Array(pdfBuf)], { type: 'application/pdf' }),
+      'offer1.pdf',
+    );
     const up1 = await fetch(`${baseUrl}/api/documents/upload`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${candidateToken}` },
@@ -359,7 +397,11 @@ describe('Duplicate Detection Efficiency', () => {
 
     // Upload same document - should detect duplicate
     const form2 = new FormData();
-    form2.append('file', new Blob([new Uint8Array(pdfBuf)], { type: 'application/pdf' }), 'offer1-copy.pdf');
+    form2.append(
+      'file',
+      new Blob([new Uint8Array(pdfBuf)], { type: 'application/pdf' }),
+      'offer1-copy.pdf',
+    );
     const up2 = await fetch(`${baseUrl}/api/documents/upload`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${candidateToken}` },
@@ -372,7 +414,11 @@ describe('Duplicate Detection Efficiency', () => {
     // Concurrent upload of identical documents
     const makeDupForm = () => {
       const f = new FormData();
-      f.append('file', new Blob([new Uint8Array(pdfBuf)], { type: 'application/pdf' }), 'concurrent.pdf');
+      f.append(
+        'file',
+        new Blob([new Uint8Array(pdfBuf)], { type: 'application/pdf' }),
+        'concurrent.pdf',
+      );
       return f;
     };
     const [r1, r2] = await Promise.all([
@@ -507,7 +553,11 @@ describe('AI Document Privacy - PII Redaction & Consent Gate', () => {
 
       const pdfBuf = buildMinimalPdfBuffer(['Privacy Corp Offer', 'CTC USD 150000']);
       const form = new FormData();
-      form.append('file', new Blob([new Uint8Array(pdfBuf)], { type: 'application/pdf' }), 'privacy.pdf');
+      form.append(
+        'file',
+        new Blob([new Uint8Array(pdfBuf)], { type: 'application/pdf' }),
+        'privacy.pdf',
+      );
       const upRes = await fetch(`${started.baseUrl}/api/documents/upload`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },

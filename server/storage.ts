@@ -187,7 +187,9 @@ export class GcsPrivateStorageAdapter implements PrivateDocumentStorageAdapter {
       return Buffer.isBuffer(contents) ? contents : Buffer.from(contents);
     } catch (err) {
       const statusCode =
-        err && typeof err === 'object' && 'code' in err ? (err as { code?: unknown }).code : undefined;
+        err && typeof err === 'object' && 'code' in err
+          ? (err as { code?: unknown }).code
+          : undefined;
       if (statusCode === 404) {
         return null;
       }

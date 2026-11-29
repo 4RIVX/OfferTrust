@@ -336,7 +336,8 @@ export function createDemoSeedData(storage?: PrivateDocumentStorageAdapter): Off
       normalizedText: normalizeDocumentText(
         'Acme Cloud Systems Inc official employment offer OFR-2026-ACME-9041 Maya Lin Senior Backend Engineer 185000',
       ),
-      extractedSummary: 'Acme Cloud Systems Inc. offer OFR-2026-ACME-9041 for Senior Backend Engineer.',
+      extractedSummary:
+        'Acme Cloud Systems Inc. offer OFR-2026-ACME-9041 for Senior Backend Engineer.',
       isDemo: true,
       createdAt: '2026-11-21T09:00:00.000Z',
     },
@@ -368,7 +369,8 @@ export function createDemoSeedData(storage?: PrivateDocumentStorageAdapter): Off
       normalizedText: normalizeDocumentText(
         'Helios Robotics Corp conditional offer OFR-2026-HELI-1102 Maya Lin Distributed Systems Engineer 168000',
       ),
-      extractedSummary: 'Helios Robotics Corp offer OFR-2026-HELI-1102 for Distributed Systems Engineer.',
+      extractedSummary:
+        'Helios Robotics Corp offer OFR-2026-HELI-1102 for Distributed Systems Engineer.',
       isDemo: true,
       createdAt: '2026-11-25T16:00:00.000Z',
     },
@@ -418,7 +420,8 @@ export function createDemoSeedData(storage?: PrivateDocumentStorageAdapter): Off
       reviewerName: 'Elena Rostova',
       previousStatus: 'PENDING',
       newStatus: 'VERIFIED',
-      reason: 'Offer ID OFR-2026-ACME-9041 and compensation breakdown confirmed against official HR ledger.',
+      reason:
+        'Offer ID OFR-2026-ACME-9041 and compensation breakdown confirmed against official HR ledger.',
       isDemo: true,
       createdAt: '2026-11-21T14:30:00.000Z',
     },
@@ -478,7 +481,8 @@ export function createDemoSeedData(storage?: PrivateDocumentStorageAdapter): Off
       investigationId: 'inv_demo_1',
       submittedByUid: 'demo_admin_1',
       evidenceType: 'DOMAIN_SPF_DKIM_LOG',
-      summary: 'Verified sender domain helios-recruit-portal.example failed SPF/DKIM against heliosrobotics.demo.',
+      summary:
+        'Verified sender domain helios-recruit-portal.example failed SPF/DKIM against heliosrobotics.demo.',
       verifiedByAdmin: true,
       isDemo: true,
       createdAt: '2026-11-26T13:30:00.000Z',
@@ -494,7 +498,8 @@ export function createDemoSeedData(storage?: PrivateDocumentStorageAdapter): Off
       investigationId: 'inv_demo_1',
       evidenceRecordId: 'ev_demo_1',
       reviewerUid: 'demo_admin_1',
-      reason: 'Confirmed domain impersonation in offer correspondence supported by verified SPF/DKIM forensic log.',
+      reason:
+        'Confirmed domain impersonation in offer correspondence supported by verified SPF/DKIM forensic log.',
       status: 'CONFIRMED',
       isDemo: true,
       createdAt: '2026-11-27T09:00:00.000Z',
@@ -530,7 +535,8 @@ export function createDemoSeedData(storage?: PrivateDocumentStorageAdapter): Off
       id: 'notif_demo_2',
       recipientUid: 'demo_candidate_1',
       title: 'Compensation Access Request Received',
-      message: 'Marcus Vance (Vertex FinTech Labs) requested time-limited access to your verified compensation.',
+      message:
+        'Marcus Vance (Vertex FinTech Labs) requested time-limited access to your verified compensation.',
       read: false,
       isDemo: true,
       createdAt: '2026-11-26T08:30:00.000Z',

@@ -47,7 +47,9 @@ export function FraudReportingPage() {
       });
       setDescription('');
       setSupportingEvidence('');
-      setMessage(`Fraud report ${res.report.id} submitted and routed for administrator investigation.`);
+      setMessage(
+        `Fraud report ${res.report.id} submitted and routed for administrator investigation.`,
+      );
       await loadReports();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to submit fraud report.');
@@ -65,12 +67,18 @@ export function FraudReportingPage() {
           </p>
 
           {message && (
-            <div role="status" className="mb-4 p-3 text-xs text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-lg">
+            <div
+              role="status"
+              className="mb-4 p-3 text-xs text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-lg"
+            >
               {message}
             </div>
           )}
           {error && (
-            <div role="alert" className="mb-4 p-3 text-xs text-red-800 bg-red-50 border border-red-200 rounded-lg">
+            <div
+              role="alert"
+              className="mb-4 p-3 text-xs text-red-800 bg-red-50 border border-red-200 rounded-lg"
+            >
               {error}
             </div>
           )}
@@ -97,7 +105,10 @@ export function FraudReportingPage() {
             </div>
 
             <div>
-              <label htmlFor="fraud-offer" className="block text-xs font-medium text-slate-700 mb-1">
+              <label
+                htmlFor="fraud-offer"
+                className="block text-xs font-medium text-slate-700 mb-1"
+              >
                 Related Offer ID
               </label>
               <input
@@ -171,7 +182,8 @@ export function FraudReportingPage() {
                     </p>
                   )}
                   <p className="text-xs text-slate-500 font-mono tabular-nums">
-                    Report: {r.id} · Offer: {r.relatedOfferId} · {new Date(r.createdAt).toLocaleString()}
+                    Report: {r.id} · Offer: {r.relatedOfferId} ·{' '}
+                    {new Date(r.createdAt).toLocaleString()}
                   </p>
                 </div>
               ))

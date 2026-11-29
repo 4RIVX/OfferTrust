@@ -195,7 +195,9 @@ export function UploadOfferPage() {
           >
             <FileUp className="w-6 h-6 text-slate-600 mb-2" aria-hidden="true" />
             <span className="text-sm font-medium text-slate-900">
-              {uploadingPdf ? 'Validating PDF & Computing SHA-256...' : 'Select Offer Letter PDF (Max 5 MB)'}
+              {uploadingPdf
+                ? 'Validating PDF & Computing SHA-256...'
+                : 'Select Offer Letter PDF (Max 5 MB)'}
             </span>
             <span className="text-xs text-slate-500 mt-1">
               Stored privately in server vault — never exposed via public URLs
@@ -223,14 +225,19 @@ export function UploadOfferPage() {
               className="mt-0.5 rounded border-slate-300 text-slate-900 focus:ring-slate-900"
             />
             <span>
-              <strong className="text-slate-900">Optional AI Extraction Consent:</strong> I consent to
-              server-side Gemini advisory analysis of this offer letter. Direct personal identifiers
-              (emails, phone numbers, and government/bank IDs) are redacted before AI processing.
+              <strong className="text-slate-900">Optional AI Extraction Consent:</strong> I consent
+              to server-side Gemini advisory analysis of this offer letter. Direct personal
+              identifiers (emails, phone numbers, and government/bank IDs) are redacted before AI
+              processing.
             </span>
           </label>
 
           {uploadError && (
-            <div id="offer-upload-error" role="alert" className="mt-4 p-3 text-sm text-red-800 bg-red-50 border border-red-200 rounded-lg">
+            <div
+              id="offer-upload-error"
+              role="alert"
+              className="mt-4 p-3 text-sm text-red-800 bg-red-50 border border-red-200 rounded-lg"
+            >
               {uploadError}
             </div>
           )}
@@ -248,7 +255,10 @@ export function UploadOfferPage() {
               </div>
 
               {uploadedDoc.duplicateDetected && (
-                <div role="alert" className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-amber-900 text-xs flex items-start gap-2">
+                <div
+                  role="alert"
+                  className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-amber-900 text-xs flex items-start gap-2"
+                >
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                   <span>
                     Exact SHA-256 duplicate detected (matches existing document{' '}
@@ -259,7 +269,10 @@ export function UploadOfferPage() {
               )}
 
               {uploadedDoc.similarityWarning && !uploadedDoc.duplicateDetected && (
-                <div role="status" className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-amber-900 text-xs flex items-start gap-2">
+                <div
+                  role="status"
+                  className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-amber-900 text-xs flex items-start gap-2"
+                >
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                   <span>
                     Text similarity warning ({Math.round(uploadedDoc.similarityScore * 100)}% match
@@ -293,7 +306,10 @@ export function UploadOfferPage() {
           </h2>
 
           {submitError && (
-            <div role="alert" className="mb-4 p-3 text-sm text-red-800 bg-red-50 border border-red-200 rounded-lg">
+            <div
+              role="alert"
+              className="mb-4 p-3 text-sm text-red-800 bg-red-50 border border-red-200 rounded-lg"
+            >
               {submitError}
             </div>
           )}
@@ -301,7 +317,10 @@ export function UploadOfferPage() {
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label htmlFor="offer-company" className="block text-sm font-medium text-slate-800 mb-1">
+                <label
+                  htmlFor="offer-company"
+                  className="block text-sm font-medium text-slate-800 mb-1"
+                >
                   Company Name
                 </label>
                 <input
@@ -314,12 +333,17 @@ export function UploadOfferPage() {
                   className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
                 />
                 {errors.companyName && (
-                  <p id="offer-company-error" className="text-xs text-red-700 mt-1">{errors.companyName.message}</p>
+                  <p id="offer-company-error" className="text-xs text-red-700 mt-1">
+                    {errors.companyName.message}
+                  </p>
                 )}
               </div>
 
               <div>
-                <label htmlFor="offer-code" className="block text-sm font-medium text-slate-800 mb-1">
+                <label
+                  htmlFor="offer-code"
+                  className="block text-sm font-medium text-slate-800 mb-1"
+                >
                   Offer Identifier (from Letter)
                 </label>
                 <input
@@ -332,12 +356,17 @@ export function UploadOfferPage() {
                   className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg font-mono"
                 />
                 {errors.externalOfferCode && (
-                  <p id="offer-code-error" className="text-xs text-red-700 mt-1">{errors.externalOfferCode.message}</p>
+                  <p id="offer-code-error" className="text-xs text-red-700 mt-1">
+                    {errors.externalOfferCode.message}
+                  </p>
                 )}
               </div>
 
               <div>
-                <label htmlFor="offer-title" className="block text-sm font-medium text-slate-800 mb-1">
+                <label
+                  htmlFor="offer-title"
+                  className="block text-sm font-medium text-slate-800 mb-1"
+                >
                   Job Title
                 </label>
                 <input
@@ -350,12 +379,17 @@ export function UploadOfferPage() {
                   className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
                 />
                 {errors.jobTitle && (
-                  <p id="offer-title-error" className="text-xs text-red-700 mt-1">{errors.jobTitle.message}</p>
+                  <p id="offer-title-error" className="text-xs text-red-700 mt-1">
+                    {errors.jobTitle.message}
+                  </p>
                 )}
               </div>
 
               <div>
-                <label htmlFor="offer-location" className="block text-sm font-medium text-slate-800 mb-1">
+                <label
+                  htmlFor="offer-location"
+                  className="block text-sm font-medium text-slate-800 mb-1"
+                >
                   Job Location
                 </label>
                 <input
@@ -368,14 +402,19 @@ export function UploadOfferPage() {
                   className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
                 />
                 {errors.jobLocation && (
-                  <p id="offer-location-error" className="text-xs text-red-700 mt-1">{errors.jobLocation.message}</p>
+                  <p id="offer-location-error" className="text-xs text-red-700 mt-1">
+                    {errors.jobLocation.message}
+                  </p>
                 )}
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
               <div>
-                <label htmlFor="offer-ctc" className="block text-sm font-medium text-slate-800 mb-1">
+                <label
+                  htmlFor="offer-ctc"
+                  className="block text-sm font-medium text-slate-800 mb-1"
+                >
                   Annual CTC (USD)
                 </label>
                 <input
@@ -386,10 +425,17 @@ export function UploadOfferPage() {
                   aria-describedby={errors.annualCtc ? 'offer-ctc-error' : undefined}
                   className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg font-mono tabular-nums"
                 />
-                {errors.annualCtc && <p id="offer-ctc-error" className="text-xs text-red-700 mt-1">{errors.annualCtc.message}</p>}
+                {errors.annualCtc && (
+                  <p id="offer-ctc-error" className="text-xs text-red-700 mt-1">
+                    {errors.annualCtc.message}
+                  </p>
+                )}
               </div>
               <div>
-                <label htmlFor="offer-fixed" className="block text-sm font-medium text-slate-800 mb-1">
+                <label
+                  htmlFor="offer-fixed"
+                  className="block text-sm font-medium text-slate-800 mb-1"
+                >
                   Fixed Compensation
                 </label>
                 <input
@@ -400,10 +446,17 @@ export function UploadOfferPage() {
                   aria-describedby={errors.fixedCompensation ? 'offer-fixed-error' : undefined}
                   className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg font-mono tabular-nums"
                 />
-                {errors.fixedCompensation && <p id="offer-fixed-error" className="text-xs text-red-700 mt-1">{errors.fixedCompensation.message}</p>}
+                {errors.fixedCompensation && (
+                  <p id="offer-fixed-error" className="text-xs text-red-700 mt-1">
+                    {errors.fixedCompensation.message}
+                  </p>
+                )}
               </div>
               <div>
-                <label htmlFor="offer-var" className="block text-sm font-medium text-slate-800 mb-1">
+                <label
+                  htmlFor="offer-var"
+                  className="block text-sm font-medium text-slate-800 mb-1"
+                >
                   Variable Compensation
                 </label>
                 <input
@@ -414,10 +467,17 @@ export function UploadOfferPage() {
                   aria-describedby={errors.variableCompensation ? 'offer-var-error' : undefined}
                   className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg font-mono tabular-nums"
                 />
-                {errors.variableCompensation && <p id="offer-var-error" className="text-xs text-red-700 mt-1">{errors.variableCompensation.message}</p>}
+                {errors.variableCompensation && (
+                  <p id="offer-var-error" className="text-xs text-red-700 mt-1">
+                    {errors.variableCompensation.message}
+                  </p>
+                )}
               </div>
               <div>
-                <label htmlFor="offer-level" className="block text-sm font-medium text-slate-800 mb-1">
+                <label
+                  htmlFor="offer-level"
+                  className="block text-sm font-medium text-slate-800 mb-1"
+                >
                   Experience Level
                 </label>
                 <select
@@ -435,7 +495,10 @@ export function UploadOfferPage() {
             </div>
 
             {compCheck.hasDiscrepancyWarning && (
-              <div role="alert" className="p-4 bg-amber-50 border border-amber-200 rounded-lg space-y-2">
+              <div
+                role="alert"
+                className="p-4 bg-amber-50 border border-amber-200 rounded-lg space-y-2"
+              >
                 <p className="text-sm font-medium text-amber-900">{compCheck.warningMessage}</p>
                 <label className="inline-flex items-center gap-2 text-xs text-amber-900">
                   <input type="checkbox" {...register('acknowledgeDiscrepancy')} />
@@ -446,7 +509,10 @@ export function UploadOfferPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label htmlFor="offer-joining" className="block text-sm font-medium text-slate-800 mb-1">
+                <label
+                  htmlFor="offer-joining"
+                  className="block text-sm font-medium text-slate-800 mb-1"
+                >
                   Joining Date
                 </label>
                 <input
@@ -457,10 +523,17 @@ export function UploadOfferPage() {
                   aria-describedby={errors.joiningDate ? 'offer-joining-error' : undefined}
                   className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
                 />
-                {errors.joiningDate && <p id="offer-joining-error" className="text-xs text-red-700 mt-1">{errors.joiningDate.message}</p>}
+                {errors.joiningDate && (
+                  <p id="offer-joining-error" className="text-xs text-red-700 mt-1">
+                    {errors.joiningDate.message}
+                  </p>
+                )}
               </div>
               <div>
-                <label htmlFor="offer-expiry" className="block text-sm font-medium text-slate-800 mb-1">
+                <label
+                  htmlFor="offer-expiry"
+                  className="block text-sm font-medium text-slate-800 mb-1"
+                >
                   Offer Expiry Date
                 </label>
                 <input
@@ -471,7 +544,11 @@ export function UploadOfferPage() {
                   aria-describedby={errors.expiryDate ? 'offer-expiry-error' : undefined}
                   className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
                 />
-                {errors.expiryDate && <p id="offer-expiry-error" className="text-xs text-red-700 mt-1">{errors.expiryDate.message}</p>}
+                {errors.expiryDate && (
+                  <p id="offer-expiry-error" className="text-xs text-red-700 mt-1">
+                    {errors.expiryDate.message}
+                  </p>
+                )}
               </div>
             </div>
 

@@ -56,7 +56,10 @@ export function LandingPage() {
             OfferTrust
           </Link>
 
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600" aria-label="Primary navigation">
+          <nav
+            className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600"
+            aria-label="Primary navigation"
+          >
             <a
               href="#verification"
               className="hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
@@ -115,9 +118,14 @@ export function LandingPage() {
               </p>
               <h1
                 className="font-bold tracking-tight text-slate-950 mb-5"
-                style={{ fontSize: 'clamp(2.25rem, 4vw, 3.5rem)', lineHeight: 1.08, textWrap: 'balance' }}
+                style={{
+                  fontSize: 'clamp(2.25rem, 4vw, 3.5rem)',
+                  lineHeight: 1.08,
+                  textWrap: 'balance',
+                }}
               >
-                Recruitment offer verification built on hash-based integrity checks and explicit consent.
+                Recruitment offer verification built on hash-based integrity checks and explicit
+                consent.
               </h1>
               <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl mb-8">
                 OfferTrust connects candidates, employers, HR teams, and placement offices in one
@@ -188,7 +196,9 @@ export function LandingPage() {
             </div>
             <div className="bg-white border border-slate-200 rounded-xl p-5">
               <p className="text-xs font-medium text-slate-500 mb-1">02. Document Vault</p>
-              <p className="text-2xl font-bold text-slate-950 tabular-nums mb-1">Zero Public URLs</p>
+              <p className="text-2xl font-bold text-slate-950 tabular-nums mb-1">
+                Zero Public URLs
+              </p>
               <p className="text-sm text-slate-600">
                 Confidential PDFs stream strictly through authenticated server endpoints.
               </p>
@@ -238,7 +248,10 @@ export function LandingPage() {
 
               <div className="space-y-4">
                 <div className="flex gap-4">
-                  <FileCheck2 className="w-5 h-5 text-slate-900 shrink-0 mt-0.5" aria-hidden="true" />
+                  <FileCheck2
+                    className="w-5 h-5 text-slate-900 shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
                   <div>
                     <h3 className="text-base font-semibold text-slate-900">
                       01. Signature Validation and SHA-256 Fingerprinting
@@ -252,20 +265,27 @@ export function LandingPage() {
                 </div>
 
                 <div className="flex gap-4">
-                  <ShieldCheck className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
+                  <ShieldCheck
+                    className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
                   <div>
                     <h3 className="text-base font-semibold text-slate-900">
                       02. Server-Side Gemini Extraction and Organization Match
                     </h3>
                     <p className="text-sm text-slate-600">
-                      Structured compensation, offer IDs, and anomaly warnings are extracted server-side
-                      and schema-validated, then cross-checked by verified company HR signatories.
+                      Structured compensation, offer IDs, and anomaly warnings are extracted
+                      server-side and schema-validated, then cross-checked by verified company HR
+                      signatories.
                     </p>
                   </div>
                 </div>
 
                 <div className="flex gap-4">
-                  <CheckCircle2 className="w-5 h-5 text-slate-900 shrink-0 mt-0.5" aria-hidden="true" />
+                  <CheckCircle2
+                    className="w-5 h-5 text-slate-900 shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
                   <div>
                     <h3 className="text-base font-semibold text-slate-900">
                       03. Separate Offer Lifecycle and Verification Status

@@ -21,6 +21,7 @@
 ## 2. Problem Being Solved
 
 Modern recruitment suffers from four interrelated trust failures:
+
 1. **Forged and Tampered Offer Letters**: Unverified PDFs with inflated compensation or impersonated company branding circulate during salary negotiations and campus placements.
 2. **Duplicate & Recycled Submissions**: Identical or slightly modified offer letters are submitted multiple times across teams or cohorts without detection.
 3. **Unauthorized Compensation & PII Exposure**: Cross-company HR teams or third parties can gain visibility into candidate names, offer metadata, and confidential salary breakdowns without explicit candidate consent.
@@ -53,26 +54,26 @@ OfferTrust enforces **zero-trust, role-aware, and consent-gated** business logic
 
 ## Challenge Expectations Mapped to Features
 
-| Challenge expectation | OfferTrust feature |
-| --- | --- |
-| Detect forged or tampered offer letters | PDF signature validation, SHA-256 integrity fingerprints, AI-extracted anomaly warnings, and verified-company review. Hashes provide integrity and duplicate detection, not proof of authenticity. |
-| Identify duplicate or recycled submissions | Transactional SHA-256 duplicate checks plus advisory normalized-text similarity checks. |
-| Protect compensation and personal information | Role- and organization-scoped APIs, default compensation redaction, explicit time-limited consent, and immediate revocation. |
-| Make fraud decisions accountable and appealable | Investigations with independently verified evidence, administrator-only decisions, audit records, and a formal appeals process; AI flags never trigger automatic enforcement. |
+| Challenge expectation                           | OfferTrust feature                                                                                                                                                                                 |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Detect forged or tampered offer letters         | PDF signature validation, SHA-256 integrity fingerprints, AI-extracted anomaly warnings, and verified-company review. Hashes provide integrity and duplicate detection, not proof of authenticity. |
+| Identify duplicate or recycled submissions      | Transactional SHA-256 duplicate checks plus advisory normalized-text similarity checks.                                                                                                            |
+| Protect compensation and personal information   | Role- and organization-scoped APIs, default compensation redaction, explicit time-limited consent, and immediate revocation.                                                                       |
+| Make fraud decisions accountable and appealable | Investigations with independently verified evidence, administrator-only decisions, audit records, and a formal appeals process; AI flags never trigger automatic enforcement.                      |
 
 ### Assistant Role × State → Action
 
-| Role | Workspace state | Suggested next action |
-| --- | --- | --- |
-| Candidate | No offers submitted | Upload an offer letter for integrity checks and verification. |
-| Candidate | Consent request pending | Review the request and approve, reject, or leave compensation hidden. |
-| Candidate | Offer verification pending | Track verification progress and respond to organization requests. |
-| HR | Organization or membership unverified | Ask an administrator to complete organization verification before reviewing offers. |
-| HR | Offer awaiting review | Review the offer and record a verification decision. |
-| HR | Active consent available | View only the candidate-approved compensation until consent expires or is revoked. |
-| Company Admin | Offers awaiting verification or team permissions incomplete | Review offers and manage explicit HR permissions. |
-| Placement Coordinator | Verified cohort data available | Review anonymized metrics; cohorts smaller than three remain suppressed. |
-| Platform Admin | Organization, evidence, investigation, or appeal awaits review | Review the corresponding record and act only under the evidence and dual-control rules. |
+| Role                  | Workspace state                                                | Suggested next action                                                                   |
+| --------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Candidate             | No offers submitted                                            | Upload an offer letter for integrity checks and verification.                           |
+| Candidate             | Consent request pending                                        | Review the request and approve, reject, or leave compensation hidden.                   |
+| Candidate             | Offer verification pending                                     | Track verification progress and respond to organization requests.                       |
+| HR                    | Organization or membership unverified                          | Ask an administrator to complete organization verification before reviewing offers.     |
+| HR                    | Offer awaiting review                                          | Review the offer and record a verification decision.                                    |
+| HR                    | Active consent available                                       | View only the candidate-approved compensation until consent expires or is revoked.      |
+| Company Admin         | Offers awaiting verification or team permissions incomplete    | Review offers and manage explicit HR permissions.                                       |
+| Placement Coordinator | Verified cohort data available                                 | Review anonymized metrics; cohorts smaller than three remain suppressed.                |
+| Platform Admin        | Organization, evidence, investigation, or appeal awaits review | Review the corresponding record and act only under the evidence and dual-control rules. |
 
 ---
 

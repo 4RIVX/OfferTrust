@@ -84,7 +84,10 @@ export function OnboardingPage() {
         </p>
 
         {serverError && (
-          <div role="alert" className="mb-4 p-3 text-sm text-red-800 bg-red-50 border border-red-200 rounded-lg">
+          <div
+            role="alert"
+            className="mb-4 p-3 text-sm text-red-800 bg-red-50 border border-red-200 rounded-lg"
+          >
             {serverError}
           </div>
         )}
@@ -121,7 +124,9 @@ export function OnboardingPage() {
               <option value="CANDIDATE">Candidate</option>
               <option value="HR">HR Professional (Requires Verification)</option>
               <option value="COMPANY_ADMIN">Company Administrator (Requires Verification)</option>
-              <option value="PLACEMENT_COORDINATOR">Placement Coordinator (Requires Verification)</option>
+              <option value="PLACEMENT_COORDINATOR">
+                Placement Coordinator (Requires Verification)
+              </option>
             </select>
           </div>
 
@@ -140,7 +145,10 @@ export function OnboardingPage() {
                 />
               </div>
               <div>
-                <label htmlFor="onb-domain" className="block text-xs font-medium text-slate-800 mb-1">
+                <label
+                  htmlFor="onb-domain"
+                  className="block text-xs font-medium text-slate-800 mb-1"
+                >
                   Corporate Domain
                 </label>
                 <input
@@ -168,7 +176,10 @@ export function OnboardingPage() {
               />
             </div>
             <div>
-              <label htmlFor="onb-headline" className="block text-sm font-medium text-slate-800 mb-1">
+              <label
+                htmlFor="onb-headline"
+                className="block text-sm font-medium text-slate-800 mb-1"
+              >
                 Professional Headline
               </label>
               <input

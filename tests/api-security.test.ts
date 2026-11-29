@@ -73,7 +73,11 @@ describe('OfferTrust API Integration & Security Tests (Demo Sandbox & RBAC)', ()
   it('responds on /api/health and rejects unauthenticated protected calls', async () => {
     const health = await fetch(`${baseUrl}/api/health`);
     expect(health.status).toBeGreaterThanOrEqual(200);
-    const body = (await health.json()) as { status: string; database: { ok: boolean }; storage: { ok: boolean } };
+    const body = (await health.json()) as {
+      status: string;
+      database: { ok: boolean };
+      storage: { ok: boolean };
+    };
     expect(body.status).toBeDefined();
 
     const unauthOffers = await fetch(`${baseUrl}/api/offers`);
@@ -85,10 +89,7 @@ describe('OfferTrust API Integration & Security Tests (Demo Sandbox & RBAC)', ()
       fetch(`${baseUrl}/api/offers?page=${page}&limit=1${query}`, {
         headers: { Authorization: `Bearer ${candidateToken}` },
       });
-    const [pageOneResponse, pageTwoResponse] = await Promise.all([
-      requestPage(1),
-      requestPage(2),
-    ]);
+    const [pageOneResponse, pageTwoResponse] = await Promise.all([requestPage(1), requestPage(2)]);
     const pageOne = (await pageOneResponse.json()) as {
       offers: Array<{ id: string }>;
       total: number;
@@ -120,10 +121,7 @@ describe('OfferTrust API Integration & Security Tests (Demo Sandbox & RBAC)', ()
       fetch(`${baseUrl}/api/admin/audit-logs?page=${page}&limit=1`, {
         headers: { Authorization: `Bearer ${adminToken}` },
       });
-    const [pageOneResponse, pageTwoResponse] = await Promise.all([
-      requestPage(1),
-      requestPage(2),
-    ]);
+    const [pageOneResponse, pageTwoResponse] = await Promise.all([requestPage(1), requestPage(2)]);
     const pageOne = (await pageOneResponse.json()) as {
       auditLogs: Array<{ id: string }>;
       total: number;
@@ -181,7 +179,11 @@ describe('OfferTrust API Integration & Security Tests (Demo Sandbox & RBAC)', ()
 
   it('validates PDF magic bytes, detects SHA-256 duplicates, prevents concurrent document re-linking, and executes verification', async () => {
     const badForm = new FormData();
-    badForm.append('file', new Blob(['#!/bin/sh\necho bad'], { type: 'application/pdf' }), 'fake.pdf');
+    badForm.append(
+      'file',
+      new Blob(['#!/bin/sh\necho bad'], { type: 'application/pdf' }),
+      'fake.pdf',
+    );
     const badRes = await fetch(`${baseUrl}/api/documents/upload`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${candidateToken}` },
@@ -197,7 +199,11 @@ describe('OfferTrust API Integration & Security Tests (Demo Sandbox & RBAC)', ()
       'Annual CTC: USD 195000',
     ]);
     const goodForm = new FormData();
-    goodForm.append('file', new Blob([new Uint8Array(pdfBuf)], { type: 'application/pdf' }), 'offer.pdf');
+    goodForm.append(
+      'file',
+      new Blob([new Uint8Array(pdfBuf)], { type: 'application/pdf' }),
+      'offer.pdf',
+    );
     const up1 = await fetch(`${baseUrl}/api/documents/upload`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${candidateToken}` },
@@ -208,7 +214,11 @@ describe('OfferTrust API Integration & Security Tests (Demo Sandbox & RBAC)', ()
     expect(up1Json.document.duplicateDetected).toBe(false);
 
     const dupForm = new FormData();
-    dupForm.append('file', new Blob([new Uint8Array(pdfBuf)], { type: 'application/pdf' }), 'offer-copy.pdf');
+    dupForm.append(
+      'file',
+      new Blob([new Uint8Array(pdfBuf)], { type: 'application/pdf' }),
+      'offer-copy.pdf',
+    );
     const up2 = await fetch(`${baseUrl}/api/documents/upload`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${candidateToken}` },
@@ -255,7 +265,9 @@ describe('OfferTrust API Integration & Security Tests (Demo Sandbox & RBAC)', ()
     expect(statuses).toEqual([201, 400]);
 
     const winningRes = resA.status === 201 ? resA : resB;
-    const created = (await winningRes.json()) as { offer: { id: string; verificationStatus: string } };
+    const created = (await winningRes.json()) as {
+      offer: { id: string; verificationStatus: string };
+    };
     expect(created.offer.verificationStatus).toBe('PENDING');
 
     const verifyRes = await fetch(`${baseUrl}/api/offers/${created.offer.id}/verify`, {
@@ -285,10 +297,9 @@ describe('OfferTrust API Integration & Security Tests (Demo Sandbox & RBAC)', ()
     expect(beforeJson.offer.compensationRedacted).toBe(true);
     expect(beforeJson.offer.annualCtc).toBeNull();
 
-    const searchBeforeConsent = await fetch(
-      `${baseUrl}/api/offers?q=OFR-2026-ACME-9041`,
-      { headers: { Authorization: `Bearer ${hrVertexToken}` } },
-    );
+    const searchBeforeConsent = await fetch(`${baseUrl}/api/offers?q=OFR-2026-ACME-9041`, {
+      headers: { Authorization: `Bearer ${hrVertexToken}` },
+    });
     const searchBeforeJson = (await searchBeforeConsent.json()) as {
       offers: Array<{ id: string }>;
     };
@@ -309,10 +320,9 @@ describe('OfferTrust API Integration & Security Tests (Demo Sandbox & RBAC)', ()
     expect(duringJson.offer.compensationRedacted).toBe(false);
     expect(duringJson.offer.annualCtc).toBe(185000);
 
-    const searchDuringConsent = await fetch(
-      `${baseUrl}/api/offers?q=OFR-2026-ACME-9041`,
-      { headers: { Authorization: `Bearer ${hrVertexToken}` } },
-    );
+    const searchDuringConsent = await fetch(`${baseUrl}/api/offers?q=OFR-2026-ACME-9041`, {
+      headers: { Authorization: `Bearer ${hrVertexToken}` },
+    });
     const searchDuringJson = (await searchDuringConsent.json()) as {
       offers: Array<{ id: string; annualCtc: number | null }>;
     };
@@ -335,10 +345,9 @@ describe('OfferTrust API Integration & Security Tests (Demo Sandbox & RBAC)', ()
     expect(afterJson.offer.compensationRedacted).toBe(true);
     expect(afterJson.offer.annualCtc).toBeNull();
 
-    const searchAfterRevocation = await fetch(
-      `${baseUrl}/api/offers?q=OFR-2026-ACME-9041`,
-      { headers: { Authorization: `Bearer ${hrVertexToken}` } },
-    );
+    const searchAfterRevocation = await fetch(`${baseUrl}/api/offers?q=OFR-2026-ACME-9041`, {
+      headers: { Authorization: `Bearer ${hrVertexToken}` },
+    });
     const searchAfterJson = (await searchAfterRevocation.json()) as {
       offers: Array<{ id: string }>;
     };
@@ -385,19 +394,24 @@ describe('OfferTrust API Integration & Security Tests (Demo Sandbox & RBAC)', ()
     expect(badBl.status).toBe(400);
 
     // 3. Attach evidence (reporter submits unverified, admin verifies separately)
-    const evRes = await fetch(`${baseUrl}/api/investigations/${reportJson.investigation.id}/evidence`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${candidateToken}`,
-        'Content-Type': 'application/json',
+    const evRes = await fetch(
+      `${baseUrl}/api/investigations/${reportJson.investigation.id}/evidence`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${candidateToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          evidenceType: 'DOMAIN_FORENSIC_LOG',
+          summary: 'Verified corporate MX/DKIM mismatch log signed by security team.',
+        }),
       },
-      body: JSON.stringify({
-        evidenceType: 'DOMAIN_FORENSIC_LOG',
-        summary: 'Verified corporate MX/DKIM mismatch log signed by security team.',
-      }),
-    });
+    );
     expect(evRes.status).toBe(201);
-    const evJson = (await evRes.json()) as { evidenceRecord: { id: string; verifiedByAdmin: boolean } };
+    const evJson = (await evRes.json()) as {
+      evidenceRecord: { id: string; verifiedByAdmin: boolean };
+    };
     expect(evJson.evidenceRecord.verifiedByAdmin).toBe(false);
 
     // 3b. Separate admin verifies the evidence
@@ -406,7 +420,9 @@ describe('OfferTrust API Integration & Security Tests (Demo Sandbox & RBAC)', ()
       headers: { Authorization: `Bearer ${adminToken}` },
     });
     expect(verifyEvRes.status).toBe(200);
-    const verifyEvJson = (await verifyEvRes.json()) as { evidenceRecord: { verifiedByAdmin: boolean } };
+    const verifyEvJson = (await verifyEvRes.json()) as {
+      evidenceRecord: { verifiedByAdmin: boolean };
+    };
     expect(verifyEvJson.evidenceRecord.verifiedByAdmin).toBe(true);
 
     // 4. Confirm blacklist decision backed by verified evidence
@@ -693,7 +709,10 @@ describe('OfferTrust Production Auth, Onboarding, CORS, Demo Isolation & Failure
 
     const { app } = createApp({
       repository: baseRepo,
-      demoRepository: new InMemoryRepository({ isDemo: true, storage: new InMemoryPrivateStorageAdapter() }),
+      demoRepository: new InMemoryRepository({
+        isDemo: true,
+        storage: new InMemoryPrivateStorageAdapter(),
+      }),
       storage: failingStorage,
       disableRateLimit: true,
       verifyFirebaseToken: async () =>
@@ -726,7 +745,11 @@ describe('OfferTrust Production Auth, Onboarding, CORS, Demo Isolation & Failure
       const { token } = (await login.json()) as { token: string };
       const pdfBuf = buildMinimalPdfBuffer(['Test Offer']);
       const form = new FormData();
-      form.append('file', new Blob([new Uint8Array(pdfBuf)], { type: 'application/pdf' }), 'test.pdf');
+      form.append(
+        'file',
+        new Blob([new Uint8Array(pdfBuf)], { type: 'application/pdf' }),
+        'test.pdf',
+      );
       const uploadRes = await fetch(`${baseUrl}/api/documents/upload`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },

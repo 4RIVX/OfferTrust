@@ -26,8 +26,14 @@ export const createOfferSchema = z.object({
   jobLocation: z.string().trim().min(2, 'Job location is required').max(120),
   experienceLevel: z.enum(['ENTRY', 'MID', 'SENIOR', 'LEAD', 'EXECUTIVE']).default('MID'),
   annualCtc: z.coerce.number().min(0, 'Annual CTC must be zero or positive').max(100000000),
-  fixedCompensation: z.coerce.number().min(0, 'Fixed compensation must be zero or positive').max(100000000),
-  variableCompensation: z.coerce.number().min(0, 'Variable compensation must be zero or positive').max(100000000),
+  fixedCompensation: z.coerce
+    .number()
+    .min(0, 'Fixed compensation must be zero or positive')
+    .max(100000000),
+  variableCompensation: z.coerce
+    .number()
+    .min(0, 'Variable compensation must be zero or positive')
+    .max(100000000),
   currency: z.string().trim().min(3).max(6).default('USD'),
   joiningDate: z.string().trim().min(4, 'Joining date is required').max(32),
   expiryDate: z.string().trim().min(4, 'Expiry date is required').max(32),
@@ -64,7 +70,11 @@ export const fraudReportSchema = z.object({
     'OTHER',
   ]),
   relatedOfferId: z.string().trim().regex(safeIdRegex, 'Invalid offer reference'),
-  description: z.string().trim().min(10, 'Provide at least 10 characters describing the issue').max(2000),
+  description: z
+    .string()
+    .trim()
+    .min(10, 'Provide at least 10 characters describing the issue')
+    .max(2000),
   supportingEvidence: z.string().trim().max(1000).optional(),
 });
 

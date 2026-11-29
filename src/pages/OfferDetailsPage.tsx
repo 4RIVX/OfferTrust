@@ -86,13 +86,10 @@ export function OfferDetailsPage() {
     setError(null);
     setActionMessage(null);
     try {
-      await apiFetch<{ offer: Offer; event: VerificationEvent }>(
-        `/api/offers/${id}/verify`,
-        {
-          method: 'POST',
-          body: JSON.stringify({ decision, reason: decisionReason }),
-        },
-      );
+      await apiFetch<{ offer: Offer; event: VerificationEvent }>(`/api/offers/${id}/verify`, {
+        method: 'POST',
+        body: JSON.stringify({ decision, reason: decisionReason }),
+      });
       setDecisionReason('');
       setActionMessage(`Verification decision (${decision}) recorded.`);
       await loadOffer();
@@ -135,16 +132,26 @@ export function OfferDetailsPage() {
       title={offer ? `${offer.companyName} — ${offer.jobTitle}` : 'Offer Details'}
       breadcrumb={`Offer Ledger / ${offer?.internalOfferId || id}`}
     >
-      {loading && <div className="p-8 bg-white border border-slate-200 rounded-xl text-sm text-slate-600">Loading offer record...</div>}
+      {loading && (
+        <div className="p-8 bg-white border border-slate-200 rounded-xl text-sm text-slate-600">
+          Loading offer record...
+        </div>
+      )}
 
       {error && (
-        <div role="alert" className="mb-6 p-4 text-sm text-red-800 bg-red-50 border border-red-200 rounded-xl">
+        <div
+          role="alert"
+          className="mb-6 p-4 text-sm text-red-800 bg-red-50 border border-red-200 rounded-xl"
+        >
           {error}
         </div>
       )}
 
       {actionMessage && (
-        <div role="status" className="mb-6 p-4 text-sm text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl">
+        <div
+          role="status"
+          className="mb-6 p-4 text-sm text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl"
+        >
           {actionMessage}
         </div>
       )}
@@ -192,7 +199,10 @@ export function OfferDetailsPage() {
 
           {/* Duplicate or Rejection Banners */}
           {offer.duplicateFlag && (
-            <div role="alert" className="p-4 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-3 text-sm text-amber-900">
+            <div
+              role="alert"
+              className="p-4 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-3 text-sm text-amber-900"
+            >
               <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
               <div>
                 <p className="font-semibold">Exact SHA-256 Document Match Recorded</p>
@@ -205,7 +215,10 @@ export function OfferDetailsPage() {
           )}
 
           {offer.rejectionReason && (
-            <div role="alert" className="p-4 bg-red-50 border border-red-200 rounded-xl text-sm text-red-900">
+            <div
+              role="alert"
+              className="p-4 bg-red-50 border border-red-200 rounded-xl text-sm text-red-900"
+            >
               <p className="font-semibold">Verification Rejection Reason</p>
               <p className="mt-1">{offer.rejectionReason}</p>
             </div>
@@ -285,17 +298,21 @@ export function OfferDetailsPage() {
                     Updating your offer decision does not alter your verification audit history.
                   </p>
                   <div className="flex flex-wrap gap-2">
-                    {(['ACCEPTED', 'DECLINED', 'WITHDRAWN', 'JOINED'] as OfferStatus[]).map((st) => (
-                      <button
-                        key={st}
-                        type="button"
-                        disabled={offer.offerStatus === 'WITHDRAWN' || offer.offerStatus === 'JOINED'}
-                        onClick={() => void handleLifecycleChange(st)}
-                        className="px-3.5 py-2 text-xs font-medium border border-slate-300 rounded-lg hover:bg-slate-100 disabled:opacity-40"
-                      >
-                        Mark {st.charAt(0) + st.slice(1).toLowerCase()}
-                      </button>
-                    ))}
+                    {(['ACCEPTED', 'DECLINED', 'WITHDRAWN', 'JOINED'] as OfferStatus[]).map(
+                      (st) => (
+                        <button
+                          key={st}
+                          type="button"
+                          disabled={
+                            offer.offerStatus === 'WITHDRAWN' || offer.offerStatus === 'JOINED'
+                          }
+                          onClick={() => void handleLifecycleChange(st)}
+                          className="px-3.5 py-2 text-xs font-medium border border-slate-300 rounded-lg hover:bg-slate-100 disabled:opacity-40"
+                        >
+                          Mark {st.charAt(0) + st.slice(1).toLowerCase()}
+                        </button>
+                      ),
+                    )}
                   </div>
                 </div>
               )}
@@ -309,7 +326,10 @@ export function OfferDetailsPage() {
                     </h3>
                   </div>
                   <div>
-                    <label htmlFor="verify-decision" className="block text-xs font-medium text-slate-700 mb-1">
+                    <label
+                      htmlFor="verify-decision"
+                      className="block text-xs font-medium text-slate-700 mb-1"
+                    >
                       Verification Outcome
                     </label>
                     <select
@@ -325,7 +345,10 @@ export function OfferDetailsPage() {
                     </select>
                   </div>
                   <div>
-                    <label htmlFor="verify-reason" className="block text-xs font-medium text-slate-700 mb-1">
+                    <label
+                      htmlFor="verify-reason"
+                      className="block text-xs font-medium text-slate-700 mb-1"
+                    >
                       Verification Reason / Audit Note
                     </label>
                     <textarea
@@ -358,7 +381,9 @@ export function OfferDetailsPage() {
 
           {/* Verification Audit Trail */}
           <section className="bg-white border border-slate-200 rounded-xl p-6">
-            <h3 className="text-base font-semibold text-slate-950 mb-4">Verification Audit Trail</h3>
+            <h3 className="text-base font-semibold text-slate-950 mb-4">
+              Verification Audit Trail
+            </h3>
             {data.verificationEvents.length === 0 ? (
               <p className="text-sm text-slate-500">
                 Offer is queued in initial review; no reviewer transitions recorded yet.
@@ -366,13 +391,17 @@ export function OfferDetailsPage() {
             ) : (
               <div className="space-y-3">
                 {data.verificationEvents.map((ev) => (
-                  <div key={ev.id} className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg text-sm">
+                  <div
+                    key={ev.id}
+                    className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg text-sm"
+                  >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-semibold text-slate-900">
                         {ev.previousStatus} → {ev.newStatus}
                       </span>
                       <span className="text-xs text-slate-500 font-mono tabular-nums">
-                        {ev.reviewerName || ev.reviewerUid} · {new Date(ev.createdAt).toLocaleString()}
+                        {ev.reviewerName || ev.reviewerUid} ·{' '}
+                        {new Date(ev.createdAt).toLocaleString()}
                       </span>
                     </div>
                     <p className="text-slate-700 text-xs mt-1">{ev.reason}</p>

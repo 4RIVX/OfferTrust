@@ -79,7 +79,8 @@ export const BLACKLIST_ENTITY_TYPES = {
   HR: 'HR',
   COMPANY: 'COMPANY',
 } as const;
-export type BlacklistEntityType = (typeof BLACKLIST_ENTITY_TYPES)[keyof typeof BLACKLIST_ENTITY_TYPES];
+export type BlacklistEntityType =
+  (typeof BLACKLIST_ENTITY_TYPES)[keyof typeof BLACKLIST_ENTITY_TYPES];
 
 export const BLACKLIST_STATUSES = {
   UNDER_INVESTIGATION: 'UNDER_INVESTIGATION',

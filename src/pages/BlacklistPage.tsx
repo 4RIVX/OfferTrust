@@ -3,7 +3,12 @@ import { AppShell } from '../components/AppShell';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch } from '../lib/api';
-import type { BlacklistEntityType, BlacklistRecord, EvidenceRecord, Investigation } from '../shared/types';
+import type {
+  BlacklistEntityType,
+  BlacklistRecord,
+  EvidenceRecord,
+  Investigation,
+} from '../shared/types';
 
 export function BlacklistPage() {
   const { profile } = useAuth();
@@ -16,7 +21,9 @@ export function BlacklistPage() {
   const [investigationId, setInvestigationId] = useState('');
   const [evidenceRecordId, setEvidenceRecordId] = useState('');
   const [reason, setReason] = useState('');
-  const [status, setStatus] = useState<'UNDER_INVESTIGATION' | 'CONFIRMED' | 'SUSPENDED' | 'OVERTURNED'>('CONFIRMED');
+  const [status, setStatus] = useState<
+    'UNDER_INVESTIGATION' | 'CONFIRMED' | 'SUSPENDED' | 'OVERTURNED'
+  >('CONFIRMED');
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -25,7 +32,9 @@ export function BlacklistPage() {
     try {
       const [blRes, invRes] = await Promise.all([
         apiFetch<{ blacklistRecords: BlacklistRecord[] }>('/api/blacklist'),
-        apiFetch<{ investigations: Investigation[]; evidenceRecords: EvidenceRecord[] }>('/api/investigations'),
+        apiFetch<{ investigations: Investigation[]; evidenceRecords: EvidenceRecord[] }>(
+          '/api/investigations',
+        ),
       ]);
       setRecords(blRes.blacklistRecords);
       setInvestigations(invRes.investigations);
@@ -78,7 +87,10 @@ export function BlacklistPage() {
   };
 
   return (
-    <AppShell title="Restricted Blacklist Governance" breadcrumb="Platform Admin / Evidence-Based Enforcement">
+    <AppShell
+      title="Restricted Blacklist Governance"
+      breadcrumb="Platform Admin / Evidence-Based Enforcement"
+    >
       <div className="space-y-6">
         <section className="bg-white border border-slate-200 rounded-xl p-5 text-sm text-slate-700">
           Blacklist records are strictly restricted to Platform Administrators and never publicly
@@ -87,23 +99,34 @@ export function BlacklistPage() {
         </section>
 
         {message && (
-          <div role="status" className="p-4 text-sm text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl">
+          <div
+            role="status"
+            className="p-4 text-sm text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl"
+          >
             {message}
           </div>
         )}
         {error && (
-          <div role="alert" className="p-4 text-sm text-red-800 bg-red-50 border border-red-200 rounded-xl">
+          <div
+            role="alert"
+            className="p-4 text-sm text-red-800 bg-red-50 border border-red-200 rounded-xl"
+          >
             {error}
           </div>
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <section className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6">
-            <h2 className="text-base font-semibold text-slate-950 mb-4">Record Enforcement Decision</h2>
+            <h2 className="text-base font-semibold text-slate-950 mb-4">
+              Record Enforcement Decision
+            </h2>
             <form onSubmit={handleCreateDecision} className="space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="bl-type" className="block text-xs font-medium text-slate-700 mb-1">
+                  <label
+                    htmlFor="bl-type"
+                    className="block text-xs font-medium text-slate-700 mb-1"
+                  >
                     Entity Type
                   </label>
                   <select
@@ -118,7 +141,10 @@ export function BlacklistPage() {
                   </select>
                 </div>
                 <div>
-                  <label htmlFor="bl-status" className="block text-xs font-medium text-slate-700 mb-1">
+                  <label
+                    htmlFor="bl-status"
+                    className="block text-xs font-medium text-slate-700 mb-1"
+                  >
                     Decision Status
                   </label>
                   <select
@@ -136,7 +162,10 @@ export function BlacklistPage() {
               </div>
 
               <div>
-                <label htmlFor="bl-target" className="block text-xs font-medium text-slate-700 mb-1">
+                <label
+                  htmlFor="bl-target"
+                  className="block text-xs font-medium text-slate-700 mb-1"
+                >
                   Target Entity ID
                 </label>
                 <input
@@ -201,7 +230,10 @@ export function BlacklistPage() {
               </div>
 
               <div>
-                <label htmlFor="bl-reason" className="block text-xs font-medium text-slate-700 mb-1">
+                <label
+                  htmlFor="bl-reason"
+                  className="block text-xs font-medium text-slate-700 mb-1"
+                >
                   Evidence-Based Justification
                 </label>
                 <textarea

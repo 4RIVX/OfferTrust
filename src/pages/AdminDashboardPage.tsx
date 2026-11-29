@@ -45,7 +45,10 @@ export function AdminDashboardPage() {
     <AppShell title="Platform Administration" breadcrumb="Governance / Platform Control">
       <div className="space-y-6">
         {error && (
-          <div role="alert" className="p-4 text-sm text-red-800 bg-red-50 border border-red-200 rounded-xl">
+          <div
+            role="alert"
+            className="p-4 text-sm text-red-800 bg-red-50 border border-red-200 rounded-xl"
+          >
             {error}
           </div>
         )}
@@ -105,7 +108,9 @@ export function AdminDashboardPage() {
             className="bg-white border border-slate-200 rounded-xl p-4 hover:border-slate-400 transition-colors"
           >
             <p className="text-sm font-semibold text-slate-950">Investigations</p>
-            <p className="text-xs text-slate-600 mt-1">Review fraud reports and verified evidence</p>
+            <p className="text-xs text-slate-600 mt-1">
+              Review fraud reports and verified evidence
+            </p>
           </Link>
           <Link
             to="/blacklist"

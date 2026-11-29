@@ -71,7 +71,10 @@ export function CandidateDashboardPage() {
       }
     >
       {error && (
-        <div role="alert" className="mb-6 p-4 text-sm text-red-800 bg-red-50 border border-red-200 rounded-xl">
+        <div
+          role="alert"
+          className="mb-6 p-4 text-sm text-red-800 bg-red-50 border border-red-200 rounded-xl"
+        >
           {error}
         </div>
       )}
@@ -95,7 +98,8 @@ export function CandidateDashboardPage() {
               <StatusBadge status={profile?.onboardingState || 'VERIFIED'} />
             </div>
             <p className="text-sm text-slate-600 mt-0.5">
-              {profile?.headline || 'Recruitment Candidate'} · {profile?.location || 'Location not set'}
+              {profile?.headline || 'Recruitment Candidate'} ·{' '}
+              {profile?.location || 'Location not set'}
             </p>
           </div>
         </div>
@@ -118,7 +122,10 @@ export function CandidateDashboardPage() {
       </section>
 
       {/* Metrics Grid */}
-      <section aria-label="Offer summary counts" className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+      <section
+        aria-label="Offer summary counts"
+        className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8"
+      >
         <div className="bg-white border border-slate-200 rounded-xl p-5">
           <p className="text-xs font-medium text-slate-500">Total Offers</p>
           <p className="text-3xl font-bold text-slate-950 tabular-nums mt-1">{totalOffers}</p>
@@ -208,7 +215,10 @@ export function CandidateDashboardPage() {
                             <button
                               type="button"
                               onClick={() =>
-                                void handleDownload(offer.documentId!, `${offer.internalOfferId}.pdf`)
+                                void handleDownload(
+                                  offer.documentId!,
+                                  `${offer.internalOfferId}.pdf`,
+                                )
                               }
                               aria-label={`Download PDF for ${offer.internalOfferId}`}
                               className="p-1.5 text-slate-600 hover:text-slate-950 hover:bg-slate-100 rounded"

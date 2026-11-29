@@ -71,10 +71,7 @@ export function loadFirebaseConfig(): FirebaseConfigSummary {
 }
 
 function parseOrigins(rawList: string | undefined, appUrl: string): string[] {
-  const candidates = [
-    ...(rawList ? rawList.split(',') : []),
-    appUrl,
-  ]
+  const candidates = [...(rawList ? rawList.split(',') : []), appUrl]
     .map((v) => v.trim())
     .filter((v) => v.length > 0 && !PLACEHOLDER_VALUES.has(v));
 
@@ -141,8 +138,7 @@ export function loadServerConfig(overrides?: {
   const port = isProduction && Number.isFinite(rawPort) && rawPort > 0 ? rawPort : 3000;
 
   const rawSessionSecret = process.env.SESSION_SIGNING_SECRET?.trim() || '';
-  const sessionSigningSecret =
-    rawSessionSecret.length > 0 ? rawSessionSecret : DEFAULT_DEMO_SECRET;
+  const sessionSigningSecret = rawSessionSecret.length > 0 ? rawSessionSecret : DEFAULT_DEMO_SECRET;
 
   return {
     nodeEnv,
@@ -165,9 +161,7 @@ export function loadServerConfig(overrides?: {
 
 export function validateServerConfig(config: ServerConfig): void {
   if (config.storageDriver === 'gcs' && !config.gcsBucketName) {
-    throw new Error(
-      'Invalid configuration: GCS_BUCKET_NAME is required when STORAGE_DRIVER=gcs.',
-    );
+    throw new Error('Invalid configuration: GCS_BUCKET_NAME is required when STORAGE_DRIVER=gcs.');
   }
 
   for (const email of config.bootstrapAdminEmails) {

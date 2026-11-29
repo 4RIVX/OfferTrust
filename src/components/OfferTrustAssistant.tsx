@@ -90,9 +90,14 @@ export function OfferTrustAssistant() {
             </button>
           </div>
 
-          {loading && <p className="text-xs text-slate-500">Analyzing your permitted workspace state...</p>}
+          {loading && (
+            <p className="text-xs text-slate-500">Analyzing your permitted workspace state...</p>
+          )}
           {error && (
-            <p role="alert" className="text-xs text-red-700 bg-red-50 border border-red-200 rounded p-2">
+            <p
+              role="alert"
+              className="text-xs text-red-700 bg-red-50 border border-red-200 rounded p-2"
+            >
               {error}
             </p>
           )}
@@ -130,7 +135,10 @@ export function OfferTrustAssistant() {
               </ul>
 
               <div className="flex items-start gap-1.5 pt-2 border-t border-slate-100 text-[11px] text-slate-500">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" aria-hidden="true" />
+                <ShieldCheck
+                  className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5"
+                  aria-hidden="true"
+                />
                 <span>{data.advisoryNotice}</span>
               </div>
             </>

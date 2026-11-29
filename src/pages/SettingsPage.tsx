@@ -27,12 +27,18 @@ export function SettingsPage() {
     <AppShell title="Settings & Security Posture" breadcrumb="Account / Settings">
       <div className="max-w-3xl space-y-6">
         {message && (
-          <div role="status" className="p-4 text-sm text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl">
+          <div
+            role="status"
+            className="p-4 text-sm text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl"
+          >
             {message}
           </div>
         )}
         {error && (
-          <div role="alert" className="p-4 text-sm text-red-800 bg-red-50 border border-red-200 rounded-xl">
+          <div
+            role="alert"
+            className="p-4 text-sm text-red-800 bg-red-50 border border-red-200 rounded-xl"
+          >
             {error}
           </div>
         )}
@@ -40,7 +46,9 @@ export function SettingsPage() {
         <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-emerald-700" aria-hidden="true" />
-            <h2 className="text-base font-semibold text-slate-950">Session & Authorization Context</h2>
+            <h2 className="text-base font-semibold text-slate-950">
+              Session & Authorization Context
+            </h2>
           </div>
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
             <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
@@ -69,8 +77,8 @@ export function SettingsPage() {
             <div>
               <h2 className="text-base font-semibold text-slate-950">Reset Demonstration Data</h2>
               <p className="text-sm text-slate-600 mt-1">
-                Restore synthetic demo offers, consent requests, fraud reports, and blacklist records
-                to baseline state without touching real user data.
+                Restore synthetic demo offers, consent requests, fraud reports, and blacklist
+                records to baseline state without touching real user data.
               </p>
             </div>
             <button

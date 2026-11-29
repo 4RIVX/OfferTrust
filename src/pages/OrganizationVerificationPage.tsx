@@ -62,17 +62,17 @@ export function OrganizationVerificationPage() {
     }
   };
 
-  const handleVerifyOrg = async (orgId: string, decision: 'VERIFIED' | 'REJECTED' | 'SUSPENDED') => {
+  const handleVerifyOrg = async (
+    orgId: string,
+    decision: 'VERIFIED' | 'REJECTED' | 'SUSPENDED',
+  ) => {
     setError(null);
     setMessage(null);
     try {
-      await apiFetch<{ organization: Organization }>(
-        `/api/organizations/${orgId}/verify`,
-        {
-          method: 'POST',
-          body: JSON.stringify({ decision }),
-        },
-      );
+      await apiFetch<{ organization: Organization }>(`/api/organizations/${orgId}/verify`, {
+        method: 'POST',
+        body: JSON.stringify({ decision }),
+      });
       setMessage(`Organization ${orgId} updated to ${decision}.`);
       await loadOrgs();
     } catch (err) {
@@ -84,12 +84,18 @@ export function OrganizationVerificationPage() {
     <AppShell title="Organization Verification" breadcrumb="Organizations / Verification Workflow">
       <div className="space-y-6">
         {message && (
-          <div role="status" className="p-4 text-sm text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl">
+          <div
+            role="status"
+            className="p-4 text-sm text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl"
+          >
             {message}
           </div>
         )}
         {error && (
-          <div role="alert" className="p-4 text-sm text-red-800 bg-red-50 border border-red-200 rounded-xl">
+          <div
+            role="alert"
+            className="p-4 text-sm text-red-800 bg-red-50 border border-red-200 rounded-xl"
+          >
             {error}
           </div>
         )}
@@ -101,7 +107,10 @@ export function OrganizationVerificationPage() {
             </h2>
             <form onSubmit={handleSubmitOrg} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label htmlFor="org-v-name" className="block text-xs font-medium text-slate-700 mb-1">
+                <label
+                  htmlFor="org-v-name"
+                  className="block text-xs font-medium text-slate-700 mb-1"
+                >
                   Legal Entity Name
                 </label>
                 <input
@@ -113,7 +122,10 @@ export function OrganizationVerificationPage() {
                 />
               </div>
               <div>
-                <label htmlFor="org-v-domain" className="block text-xs font-medium text-slate-700 mb-1">
+                <label
+                  htmlFor="org-v-domain"
+                  className="block text-xs font-medium text-slate-700 mb-1"
+                >
                   Official Corporate Domain
                 </label>
                 <input
@@ -125,7 +137,10 @@ export function OrganizationVerificationPage() {
                 />
               </div>
               <div>
-                <label htmlFor="org-v-reg" className="block text-xs font-medium text-slate-700 mb-1">
+                <label
+                  htmlFor="org-v-reg"
+                  className="block text-xs font-medium text-slate-700 mb-1"
+                >
                   Corporate Registration Number
                 </label>
                 <input
@@ -137,7 +152,10 @@ export function OrganizationVerificationPage() {
                 />
               </div>
               <div>
-                <label htmlFor="org-v-ind" className="block text-xs font-medium text-slate-700 mb-1">
+                <label
+                  htmlFor="org-v-ind"
+                  className="block text-xs font-medium text-slate-700 mb-1"
+                >
                   Industry & Headquarters
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -160,7 +178,10 @@ export function OrganizationVerificationPage() {
                 </div>
               </div>
               <div className="sm:col-span-2">
-                <label htmlFor="org-v-doc" className="block text-xs font-medium text-slate-700 mb-1">
+                <label
+                  htmlFor="org-v-doc"
+                  className="block text-xs font-medium text-slate-700 mb-1"
+                >
                   Verification Evidence Summary (Registry Extract / Domain Attestation)
                 </label>
                 <textarea
@@ -190,14 +211,18 @@ export function OrganizationVerificationPage() {
           </div>
           <div className="divide-y divide-slate-200">
             {orgs.map((org) => (
-              <div key={org.id} className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div
+                key={org.id}
+                className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              >
                 <div>
                   <div className="flex items-center gap-2.5">
                     <h3 className="text-sm font-semibold text-slate-950">{org.name}</h3>
                     <StatusBadge status={org.verificationStatus} />
                   </div>
                   <p className="text-xs text-slate-600 mt-1">
-                    {org.domain} · Reg: {org.registrationNumber || 'N/A'} · {org.headquarters || 'Global'}
+                    {org.domain} · Reg: {org.registrationNumber || 'N/A'} ·{' '}
+                    {org.headquarters || 'Global'}
                   </p>
                   {org.verificationDocSummary && (
                     <p className="text-xs text-slate-500 mt-1">{org.verificationDocSummary}</p>

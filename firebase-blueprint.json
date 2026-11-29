@@ -5,11 +5,28 @@
       "description": "Platform user profile with server-validated role and onboarding status.",
       "type": "object",
       "properties": {
-        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
         "email": { "type": "string", "format": "email", "maxLength": 254 },
         "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
-        "role": { "type": "string", "enum": ["CANDIDATE", "HR", "COMPANY_ADMIN", "PLACEMENT_COORDINATOR", "PLATFORM_ADMIN"] },
-        "onboardingState": { "type": "string", "enum": ["PROFILE_INCOMPLETE", "VERIFICATION_PENDING", "VERIFIED", "REJECTED", "SUSPENDED"] },
+        "role": {
+          "type": "string",
+          "enum": ["CANDIDATE", "HR", "COMPANY_ADMIN", "PLACEMENT_COORDINATOR", "PLATFORM_ADMIN"]
+        },
+        "onboardingState": {
+          "type": "string",
+          "enum": [
+            "PROFILE_INCOMPLETE",
+            "VERIFICATION_PENDING",
+            "VERIFIED",
+            "REJECTED",
+            "SUSPENDED"
+          ]
+        },
         "organizationId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
         "phone": { "type": "string", "maxLength": 32 },
         "location": { "type": "string", "maxLength": 120 },
@@ -17,35 +34,79 @@
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["uid", "email", "displayName", "role", "onboardingState", "createdAt", "updatedAt"]
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "role",
+        "onboardingState",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "Organization": {
       "title": "Organization",
       "description": "Employer or academic institution registered for offer verification.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
         "name": { "type": "string", "minLength": 2, "maxLength": 160 },
         "domain": { "type": "string", "minLength": 3, "maxLength": 120 },
         "registrationNumber": { "type": "string", "minLength": 2, "maxLength": 80 },
         "industry": { "type": "string", "maxLength": 80 },
         "headquarters": { "type": "string", "maxLength": 120 },
-        "verificationStatus": { "type": "string", "enum": ["PENDING", "UNDER_REVIEW", "VERIFIED", "REJECTED", "SUSPENDED"] },
-        "adminUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "verificationStatus": {
+          "type": "string",
+          "enum": ["PENDING", "UNDER_REVIEW", "VERIFIED", "REJECTED", "SUSPENDED"]
+        },
+        "adminUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
         "verificationDocSummary": { "type": "string", "maxLength": 500 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "name", "domain", "verificationStatus", "adminUid", "createdAt", "updatedAt"]
+      "required": [
+        "id",
+        "name",
+        "domain",
+        "verificationStatus",
+        "adminUid",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "OrganizationMember": {
       "title": "OrganizationMember",
       "description": "Authorized HR or Company Admin membership linking user to organization.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "organizationId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "userUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "organizationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
         "memberRole": { "type": "string", "enum": ["HR", "COMPANY_ADMIN"] },
         "canVerifyOffers": { "type": "boolean" },
         "canIssueOffers": { "type": "boolean" },
@@ -53,23 +114,51 @@
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "organizationId", "userUid", "memberRole", "canVerifyOffers", "canIssueOffers", "status", "createdAt", "updatedAt"]
+      "required": [
+        "id",
+        "organizationId",
+        "userUid",
+        "memberRole",
+        "canVerifyOffers",
+        "canIssueOffers",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "Offer": {
       "title": "Offer",
       "description": "Recruitment offer record with separate offer lifecycle and verification lifecycle statuses.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "internalOfferId": { "type": "string", "minLength": 4, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "internalOfferId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
         "externalOfferCode": { "type": "string", "minLength": 2, "maxLength": 64 },
-        "candidateUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "candidateUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
         "candidateName": { "type": "string", "minLength": 1, "maxLength": 120 },
         "organizationId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
         "companyName": { "type": "string", "minLength": 1, "maxLength": 160 },
         "jobTitle": { "type": "string", "minLength": 1, "maxLength": 160 },
         "jobLocation": { "type": "string", "minLength": 1, "maxLength": 120 },
-        "experienceLevel": { "type": "string", "enum": ["ENTRY", "MID", "SENIOR", "LEAD", "EXECUTIVE"] },
+        "experienceLevel": {
+          "type": "string",
+          "enum": ["ENTRY", "MID", "SENIOR", "LEAD", "EXECUTIVE"]
+        },
         "annualCtc": { "type": "number" },
         "fixedCompensation": { "type": "number" },
         "variableCompensation": { "type": "number" },
@@ -77,8 +166,14 @@
         "compensationDiscrepancyWarning": { "type": "boolean" },
         "joiningDate": { "type": "string", "maxLength": 32 },
         "expiryDate": { "type": "string", "maxLength": 32 },
-        "offerStatus": { "type": "string", "enum": ["OFFERED", "ACCEPTED", "DECLINED", "WITHDRAWN", "JOINED"] },
-        "verificationStatus": { "type": "string", "enum": ["PENDING", "UNDER_REVIEW", "VERIFIED", "REJECTED", "EXPIRED"] },
+        "offerStatus": {
+          "type": "string",
+          "enum": ["OFFERED", "ACCEPTED", "DECLINED", "WITHDRAWN", "JOINED"]
+        },
+        "verificationStatus": {
+          "type": "string",
+          "enum": ["PENDING", "UNDER_REVIEW", "VERIFIED", "REJECTED", "EXPIRED"]
+        },
         "rejectionReason": { "type": "string", "maxLength": 500 },
         "documentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
         "documentSha256": { "type": "string", "maxLength": 64 },
@@ -88,16 +183,46 @@
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "internalOfferId", "externalOfferCode", "candidateUid", "companyName", "jobTitle", "jobLocation", "annualCtc", "fixedCompensation", "variableCompensation", "offerStatus", "verificationStatus", "createdAt", "updatedAt"]
+      "required": [
+        "id",
+        "internalOfferId",
+        "externalOfferCode",
+        "candidateUid",
+        "companyName",
+        "jobTitle",
+        "jobLocation",
+        "annualCtc",
+        "fixedCompensation",
+        "variableCompensation",
+        "offerStatus",
+        "verificationStatus",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "OfferDocument": {
       "title": "OfferDocument",
       "description": "Metadata for privately stored PDF offer letters (never stores raw PDF bytes or public URLs).",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "offerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "offerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
         "originalFileName": { "type": "string", "minLength": 1, "maxLength": 200 },
         "mimeType": { "type": "string", "enum": ["application/pdf"] },
         "sizeBytes": { "type": "number" },
@@ -108,19 +233,56 @@
         "similarityScore": { "type": "number" },
         "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "offerId", "ownerUid", "originalFileName", "mimeType", "sizeBytes", "sha256", "storageKey", "createdAt"]
+      "required": [
+        "id",
+        "offerId",
+        "ownerUid",
+        "originalFileName",
+        "mimeType",
+        "sizeBytes",
+        "sha256",
+        "storageKey",
+        "createdAt"
+      ]
     },
     "VerificationRequest": {
       "title": "VerificationRequest",
       "description": "Queued multi-stage verification request linked to an offer and target organization.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "offerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "candidateUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "offerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "candidateUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
         "organizationId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
-        "status": { "type": "string", "enum": ["PENDING", "UNDER_REVIEW", "VERIFIED", "REJECTED", "EXPIRED"] },
-        "stage": { "type": "string", "enum": ["FILE_VALIDATION", "DUPLICATE_CHECK", "AI_EXTRACTION", "COMPANY_MATCH", "FINAL_DECISION"] },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "UNDER_REVIEW", "VERIFIED", "REJECTED", "EXPIRED"]
+        },
+        "stage": {
+          "type": "string",
+          "enum": [
+            "FILE_VALIDATION",
+            "DUPLICATE_CHECK",
+            "AI_EXTRACTION",
+            "COMPANY_MATCH",
+            "FINAL_DECISION"
+          ]
+        },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -131,33 +293,94 @@
       "description": "Immutable verification decision or stage audit record.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "offerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "reviewerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "offerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reviewerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
         "previousStatus": { "type": "string", "maxLength": 32 },
         "newStatus": { "type": "string", "maxLength": 32 },
         "reason": { "type": "string", "minLength": 1, "maxLength": 500 },
         "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "offerId", "reviewerUid", "previousStatus", "newStatus", "reason", "createdAt"]
+      "required": [
+        "id",
+        "offerId",
+        "reviewerUid",
+        "previousStatus",
+        "newStatus",
+        "reason",
+        "createdAt"
+      ]
     },
     "ConsentRequest": {
       "title": "ConsentRequest",
       "description": "Privacy-first compensation sharing authorization record.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "offerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "candidateUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "requestingHrUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "organizationId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "offerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "candidateUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "requestingHrUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "organizationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
         "requestedFields": { "type": "string", "minLength": 2, "maxLength": 240 },
-        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED", "REVOKED", "EXPIRED"] },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "APPROVED", "REJECTED", "REVOKED", "EXPIRED"]
+        },
         "createdAt": { "type": "string", "format": "date-time" },
         "expiresAt": { "type": "string", "format": "date-time" },
         "revokedAt": { "type": "string", "maxLength": 64 }
       },
-      "required": ["id", "offerId", "candidateUid", "requestingHrUid", "organizationId", "requestedFields", "status", "createdAt", "expiresAt"]
+      "required": [
+        "id",
+        "offerId",
+        "candidateUid",
+        "requestingHrUid",
+        "organizationId",
+        "requestedFields",
+        "status",
+        "createdAt",
+        "expiresAt"
+      ]
     },
     "OfferConsentGrant": {
       "title": "OfferConsentGrant",
@@ -169,39 +392,114 @@
         "candidateUid": { "type": "string", "minLength": 1, "maxLength": 128 },
         "requestingHrUid": { "type": "string", "minLength": 1, "maxLength": 128 },
         "organizationId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED", "REVOKED", "EXPIRED"] },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "APPROVED", "REJECTED", "REVOKED", "EXPIRED"]
+        },
         "expiresAtMs": { "type": "number" },
         "revokedAt": { "type": "string", "maxLength": 64 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "offerId", "candidateUid", "requestingHrUid", "organizationId", "status", "expiresAtMs", "updatedAt"]
+      "required": [
+        "id",
+        "offerId",
+        "candidateUid",
+        "requestingHrUid",
+        "organizationId",
+        "status",
+        "expiresAtMs",
+        "updatedAt"
+      ]
     },
     "FraudReport": {
       "title": "FraudReport",
       "description": "Structured fraud report submitted by a user.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "category": { "type": "string", "enum": ["FAKE_OFFER_LETTER", "MODIFIED_COMPENSATION", "IMPERSONATED_COMPANY", "FAKE_HR_IDENTITY", "DUPLICATE_OFFER", "MISLEADING_INFORMATION", "OTHER"] },
-        "relatedOfferId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "FAKE_OFFER_LETTER",
+            "MODIFIED_COMPENSATION",
+            "IMPERSONATED_COMPANY",
+            "FAKE_HR_IDENTITY",
+            "DUPLICATE_OFFER",
+            "MISLEADING_INFORMATION",
+            "OTHER"
+          ]
+        },
+        "relatedOfferId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
         "description": { "type": "string", "minLength": 10, "maxLength": 2000 },
         "supportingEvidence": { "type": "string", "maxLength": 1000 },
-        "reporterUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "status": { "type": "string", "enum": ["REPORT_SUBMITTED", "UNDER_INVESTIGATION", "EVIDENCE_REQUESTED", "DECISION_PENDING", "RESOLVED", "APPEALED"] },
+        "reporterUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "REPORT_SUBMITTED",
+            "UNDER_INVESTIGATION",
+            "EVIDENCE_REQUESTED",
+            "DECISION_PENDING",
+            "RESOLVED",
+            "APPEALED"
+          ]
+        },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "category", "relatedOfferId", "description", "reporterUid", "status", "createdAt", "updatedAt"]
+      "required": [
+        "id",
+        "category",
+        "relatedOfferId",
+        "description",
+        "reporterUid",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "Investigation": {
       "title": "Investigation",
       "description": "Administrator-managed fraud investigation case.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "fraudReportId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "assignedAdminUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "status": { "type": "string", "enum": ["UNDER_INVESTIGATION", "EVIDENCE_REQUESTED", "DECISION_PENDING", "RESOLVED"] },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fraudReportId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "assignedAdminUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["UNDER_INVESTIGATION", "EVIDENCE_REQUESTED", "DECISION_PENDING", "RESOLVED"]
+        },
         "findings": { "type": "string", "maxLength": 2000 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -213,58 +511,154 @@
       "description": "Verified evidence item attached to an investigation.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "investigationId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "submittedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "investigationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "submittedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
         "evidenceType": { "type": "string", "maxLength": 64 },
         "summary": { "type": "string", "minLength": 5, "maxLength": 1000 },
         "verifiedByAdmin": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "investigationId", "submittedByUid", "evidenceType", "summary", "verifiedByAdmin", "createdAt"]
+      "required": [
+        "id",
+        "investigationId",
+        "submittedByUid",
+        "evidenceType",
+        "summary",
+        "verifiedByAdmin",
+        "createdAt"
+      ]
     },
     "BlacklistRecord": {
       "title": "BlacklistRecord",
       "description": "Restricted evidence-based enforcement record.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
         "entityType": { "type": "string", "enum": ["CANDIDATE", "HR", "COMPANY"] },
-        "targetEntityId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "investigationId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "evidenceRecordId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "reviewerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetEntityId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "investigationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "evidenceRecordId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reviewerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
         "reason": { "type": "string", "minLength": 10, "maxLength": 1000 },
-        "status": { "type": "string", "enum": ["UNDER_INVESTIGATION", "CONFIRMED", "APPEALED", "OVERTURNED", "SUSPENDED"] },
+        "status": {
+          "type": "string",
+          "enum": ["UNDER_INVESTIGATION", "CONFIRMED", "APPEALED", "OVERTURNED", "SUSPENDED"]
+        },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "entityType", "targetEntityId", "investigationId", "evidenceRecordId", "reviewerUid", "reason", "status", "createdAt", "updatedAt"]
+      "required": [
+        "id",
+        "entityType",
+        "targetEntityId",
+        "investigationId",
+        "evidenceRecordId",
+        "reviewerUid",
+        "reason",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "Appeal": {
       "title": "Appeal",
       "description": "Subject appeal challenging a rejection or blacklist decision.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "targetRecordId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetRecordId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
         "targetType": { "type": "string", "enum": ["BLACKLIST", "OFFER_REJECTION"] },
-        "appellantUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "appellantUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
         "statement": { "type": "string", "minLength": 10, "maxLength": 2000 },
         "status": { "type": "string", "enum": ["SUBMITTED", "UNDER_REVIEW", "UPHELD", "DENIED"] },
         "resolutionNote": { "type": "string", "maxLength": 1000 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "targetRecordId", "targetType", "appellantUid", "statement", "status", "createdAt", "updatedAt"]
+      "required": [
+        "id",
+        "targetRecordId",
+        "targetType",
+        "appellantUid",
+        "statement",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "Notification": {
       "title": "Notification",
       "description": "User-scoped workflow notification.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "recipientUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recipientUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
         "title": { "type": "string", "minLength": 1, "maxLength": 160 },
         "message": { "type": "string", "minLength": 1, "maxLength": 500 },
         "read": { "type": "boolean" },
@@ -277,8 +671,18 @@
       "description": "Append-only security and governance audit trail.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
         "actorRole": { "type": "string", "maxLength": 32 },
         "action": { "type": "string", "minLength": 2, "maxLength": 80 },
         "targetEntity": { "type": "string", "minLength": 2, "maxLength": 120 },
@@ -286,7 +690,15 @@
         "metadataSummary": { "type": "string", "maxLength": 500 },
         "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "actorUid", "actorRole", "action", "targetEntity", "correlationId", "createdAt"]
+      "required": [
+        "id",
+        "actorUid",
+        "actorRole",
+        "action",
+        "targetEntity",
+        "correlationId",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
