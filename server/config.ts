@@ -189,17 +189,14 @@ export function validateServerConfig(config: ServerConfig): void {
       );
     }
 
-    if (
-      config.storageDriver !== 'gcs' &&
-      process.env.ALLOW_LOCAL_STORAGE_IN_PRODUCTION !== 'true'
-    ) {
-      if (process.env.STORAGE_DRIVER === 'gcs') {
-        throw new Error(
-          'Insecure production configuration: STORAGE_DRIVER=gcs with GCS_BUCKET_NAME is required in production.',
-        );
-      }
-      console.warn(
-        '[CONFIG ADVISORY] GCS_BUCKET_NAME not set. Using local private vault in production. Configure GCS_BUCKET_NAME in Cloud Run environment variables for scalable GCS document storage.',
+    if (config.storageDriver !== 'gcs') {
+      throw new Error(
+        'Insecure production configuration: STORAGE_DRIVER=gcs and GCS_BUCKET_NAME are required in production. Local filesystem storage is not supported on Cloud Run.',
+      );
+    }
+    if (!config.gcsBucketName) {
+      throw new Error(
+        'Insecure production configuration: GCS_BUCKET_NAME is required when STORAGE_DRIVER=gcs in production.',
       );
     }
 

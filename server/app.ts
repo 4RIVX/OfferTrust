@@ -616,8 +616,8 @@ export function createApp(options: CreateAppOptions = {}) {
         }
 
         const sha256 = sha256Hex(req.file.buffer);
-        const existingDocs = await repo.listOfferDocuments();
-        const exactDuplicate = existingDocs.find((d) => d.sha256 === sha256) ?? null;
+        // Use efficient hash lookup instead of loading entire collection
+        const exactDuplicate = await repo.findDocumentBySha256(sha256);
 
         let extractedText = '';
         try {
@@ -627,9 +627,11 @@ export function createApp(options: CreateAppOptions = {}) {
         }
         const normalizedText = normalizeDocumentText(extractedText);
 
+        // Similarity detection remains advisory; only load docs if needed
         let highestSimilarity = 0;
         let similarDocId: string | undefined;
         if (!exactDuplicate && normalizedText.length > 20) {
+          const existingDocs = await repo.listOfferDocuments();
           for (const doc of existingDocs) {
             if (!doc.normalizedText) continue;
             const sim = calculateTextSimilarity(normalizedText, doc.normalizedText);
@@ -679,7 +681,7 @@ export function createApp(options: CreateAppOptions = {}) {
               }))
           : [];
 
-        await repo.createOfferDocument({
+        const savedDoc = await repo.createOfferDocument({
           doc: newDoc,
           adminNotifications,
           audit: buildAudit({
@@ -692,14 +694,15 @@ export function createApp(options: CreateAppOptions = {}) {
           }),
         });
 
+        const isDup = Boolean(savedDoc.duplicateOfDocumentId);
         res.status(201).json({
           document: {
-            id: newDoc.id,
-            originalFileName: newDoc.originalFileName,
-            sizeBytes: newDoc.sizeBytes,
-            sha256: newDoc.sha256,
-            duplicateDetected: Boolean(exactDuplicate),
-            duplicateOfDocumentId: exactDuplicate?.id ?? null,
+            id: savedDoc.id,
+            originalFileName: savedDoc.originalFileName,
+            sizeBytes: savedDoc.sizeBytes,
+            sha256: savedDoc.sha256,
+            duplicateDetected: isDup,
+            duplicateOfDocumentId: savedDoc.duplicateOfDocumentId ?? null,
             similarityWarning: highestSimilarity >= 0.72,
             similarityScore: highestSimilarity,
             similarDocumentId: highestSimilarity >= 0.72 ? similarDocId ?? null : null,
@@ -1037,21 +1040,45 @@ export function createApp(options: CreateAppOptions = {}) {
       } else if (profile.role === 'HR' || profile.role === 'COMPANY_ADMIN') {
         if (!verifiedOrgMember) {
           visible = [];
-        } else if (search) {
-          const allOffers = await repo.listOffers({ status: statusFilter || undefined });
-          visible = allOffers.filter(
-            (o) =>
-              o.organizationId === profile.organizationId ||
-              o.internalOfferId.toLowerCase().includes(search) ||
-              o.externalOfferCode.toLowerCase().includes(search) ||
-              o.candidateName.toLowerCase().includes(search) ||
-              o.candidateUid.toLowerCase().includes(search),
-          );
         } else {
-          visible = await repo.listOffers({
+          // Always scope to own organization's offers first
+          const ownOrgOffers = await repo.listOffers({
             organizationId: profile.organizationId,
             status: statusFilter || undefined,
           });
+
+          if (search) {
+            // Search within own org offers only
+            visible = ownOrgOffers.filter(
+              (o) =>
+                o.internalOfferId.toLowerCase().includes(search) ||
+                o.externalOfferCode.toLowerCase().includes(search) ||
+                o.candidateName.toLowerCase().includes(search) ||
+                o.companyName.toLowerCase().includes(search) ||
+                o.jobTitle.toLowerCase().includes(search),
+            );
+
+            // Include cross-org offers ONLY where active consent exists
+            const activeConsentOfferIds = new Set(
+              consents
+                .filter((c) => c.requestingHrUid === profile.uid && isConsentActive(c))
+                .map((c) => c.offerId),
+            );
+            if (activeConsentOfferIds.size > 0) {
+              const allOffers = await repo.listOffers({ status: statusFilter || undefined });
+              const consentedCrossOrg = allOffers.filter(
+                (o) =>
+                  o.organizationId !== profile.organizationId &&
+                  activeConsentOfferIds.has(o.id) &&
+                  (o.internalOfferId.toLowerCase().includes(search) ||
+                   o.companyName.toLowerCase().includes(search) ||
+                   o.jobTitle.toLowerCase().includes(search)),
+              );
+              visible = [...visible, ...consentedCrossOrg];
+            }
+          } else {
+            visible = ownOrgOffers;
+          }
         }
       } else if (profile.role === 'PLACEMENT_COORDINATOR') {
         visible =
@@ -1675,15 +1702,52 @@ export function createApp(options: CreateAppOptions = {}) {
     '/api/investigations/:id/evidence',
     authenticate,
     requireProfile,
-    requireRole('PLATFORM_ADMIN'),
+    upload.single('file'),
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
         const ctx = req.authContext!;
         const repo = repoFor(ctx);
         const profile = ctx.profile!;
         const invId = String(req.params.id || '');
+
+        const bundle = await repo.listInvestigationsBundle();
+        const investigation = bundle.investigations.find((i) => i.id === invId);
+        if (!investigation) {
+          res.status(404).json({ error: 'Investigation not found.', code: 'NOT_FOUND' });
+          return;
+        }
+        const linkedReport = bundle.fraudReports.find((r) => r.id === investigation.fraudReportId);
+        const isReporter = linkedReport?.reporterUid === profile.uid;
+        if (profile.role !== 'PLATFORM_ADMIN' && !isReporter) {
+          res.status(403).json({
+            error: 'Only Platform Admins or the fraud report submitter can attach investigation evidence.',
+            code: 'FORBIDDEN',
+          });
+          return;
+        }
+
         const parsed = evidenceRecordSchema.parse(req.body);
         const evId = generateSafeId('ev');
+
+        let attachmentSha256: string | undefined;
+        let attachmentStorageKey: string | undefined;
+        let attachmentFileName: string | undefined;
+        let attachmentSizeBytes: number | undefined;
+
+        if (req.file) {
+          if (!req.file.buffer || req.file.buffer.length === 0) {
+            res.status(400).json({ error: 'Uploaded evidence file is empty.', code: 'EMPTY_FILE' });
+            return;
+          }
+          const cleanName = sanitizeText(req.file.originalname || 'evidence.bin').slice(0, 180);
+          const extMatch = cleanName.match(/\.[a-zA-Z0-9]{1,8}$/);
+          const safeExt = extMatch ? extMatch[0].toLowerCase() : '.bin';
+          attachmentSha256 = sha256Hex(req.file.buffer);
+          attachmentStorageKey = `${generateSafeId('evfile')}${safeExt}`;
+          attachmentFileName = cleanName;
+          attachmentSizeBytes = req.file.size;
+          await storage.putPrivateObject(attachmentStorageKey, req.file.buffer);
+        }
 
         const ev = await repo.addEvidenceRecord({
           evidence: {
@@ -1692,7 +1756,11 @@ export function createApp(options: CreateAppOptions = {}) {
             submittedByUid: profile.uid,
             evidenceType: sanitizeText(parsed.evidenceType),
             summary: sanitizeText(parsed.summary),
-            verifiedByAdmin: parsed.verifiedByAdmin,
+            attachmentSha256,
+            attachmentStorageKey,
+            attachmentFileName,
+            attachmentSizeBytes,
+            verifiedByAdmin: false,
             isDemo: ctx.isDemo,
             createdAt: new Date().toISOString(),
           },
@@ -1701,7 +1769,7 @@ export function createApp(options: CreateAppOptions = {}) {
             actorRole: profile.role,
             action: 'EVIDENCE_RECORD_ADDED',
             targetEntity: `investigation:${invId}`,
-            metadataSummary: `Evidence=${evId}, Verified=${parsed.verifiedByAdmin}`,
+            metadataSummary: `Evidence=${evId}, Verified=false, HasFile=${Boolean(req.file)}${attachmentSha256 ? `, SHA256=${attachmentSha256.slice(0, 16)}...` : ''}`,
             isDemo: ctx.isDemo,
           }),
         });
@@ -1711,6 +1779,109 @@ export function createApp(options: CreateAppOptions = {}) {
           return;
         }
         res.status(201).json({ evidenceRecord: ev });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  // Private evidence file download (Platform Admin only)
+  app.get(
+    '/api/evidence/:id/download',
+    authenticate,
+    requireProfile,
+    requireRole('PLATFORM_ADMIN'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const ctx = req.authContext!;
+        const repo = repoFor(ctx);
+        const profile = ctx.profile!;
+        const evidenceId = String(req.params.id || '');
+        const bundle = await repo.listInvestigationsBundle();
+        const evidence = bundle.evidenceRecords.find((e) => e.id === evidenceId);
+        if (!evidence || !evidence.attachmentStorageKey) {
+          res.status(404).json({ error: 'Evidence attachment not found.', code: 'NOT_FOUND' });
+          return;
+        }
+        const fileBytes = await storage.getPrivateObject(evidence.attachmentStorageKey);
+        if (!fileBytes) {
+          res.status(404).json({ error: 'Evidence file missing in private vault.', code: 'FILE_MISSING' });
+          return;
+        }
+        await repo.appendAuditLog(
+          buildAudit({
+            actorUid: profile.uid,
+            actorRole: profile.role,
+            action: 'EVIDENCE_DOWNLOADED',
+            targetEntity: `evidence:${evidenceId}`,
+            isDemo: ctx.isDemo,
+          }),
+        );
+        res.setHeader('Content-Type', 'application/octet-stream');
+        res.setHeader(
+          'Content-Disposition',
+          `attachment; filename="${(evidence.attachmentFileName || 'evidence.bin').replace(/"/g, '')}"`,
+        );
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Cache-Control', 'no-store');
+        res.send(fileBytes);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  // Separate admin evidence verification step (submitter cannot self-verify)
+  app.post(
+    '/api/evidence/:id/verify',
+    authenticate,
+    requireProfile,
+    requireRole('PLATFORM_ADMIN'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const ctx = req.authContext!;
+        const repo = repoFor(ctx);
+        const profile = ctx.profile!;
+        const evidenceId = String(req.params.id || '');
+        const bundle = await repo.listInvestigationsBundle();
+        const evidence = bundle.evidenceRecords.find((e) => e.id === evidenceId);
+        if (!evidence) {
+          res.status(404).json({ error: 'Evidence record not found.', code: 'NOT_FOUND' });
+          return;
+        }
+        if (evidence.submittedByUid === profile.uid) {
+          res.status(403).json({
+            error: 'The submitter of evidence cannot verify their own submission. A separate admin must verify.',
+            code: 'SELF_VERIFICATION_BLOCKED',
+          });
+          return;
+        }
+        if (evidence.verifiedByAdmin) {
+          res.status(400).json({
+            error: 'This evidence record has already been verified.',
+            code: 'ALREADY_VERIFIED',
+          });
+          return;
+        }
+        const now = new Date().toISOString();
+        const updatedEvidence = {
+          ...evidence,
+          verifiedByAdmin: true,
+          verifiedByAdminUid: profile.uid,
+          verifiedAt: now,
+        };
+        await repo.addEvidenceRecord({
+          evidence: updatedEvidence,
+          audit: buildAudit({
+            actorUid: profile.uid,
+            actorRole: profile.role,
+            action: 'EVIDENCE_VERIFIED',
+            targetEntity: `evidence:${evidenceId}`,
+            metadataSummary: `Investigation=${evidence.investigationId}, Verifier=${profile.uid}`,
+            isDemo: ctx.isDemo,
+          }),
+        });
+        res.json({ evidenceRecord: updatedEvidence });
       } catch (err) {
         next(err);
       }
@@ -1747,6 +1918,31 @@ export function createApp(options: CreateAppOptions = {}) {
         const parsed = blacklistDecisionSchema.parse(req.body);
         const now = new Date().toISOString();
         const blId = generateSafeId('bl');
+
+        // Verify that referenced evidence exists and has been independently verified
+        const bundle = await repo.listInvestigationsBundle();
+        const referencedEvidence = bundle.evidenceRecords.find((e) => e.id === parsed.evidenceRecordId);
+        if (!referencedEvidence) {
+          res.status(400).json({
+            error: 'Referenced evidence record does not exist.',
+            code: 'EVIDENCE_NOT_FOUND',
+          });
+          return;
+        }
+        if (!referencedEvidence.verifiedByAdmin) {
+          res.status(400).json({
+            error: 'Blacklist decisions require evidence that has been independently verified by an admin. Submit and verify evidence before making a blacklist decision.',
+            code: 'EVIDENCE_NOT_VERIFIED',
+          });
+          return;
+        }
+        if (referencedEvidence.investigationId !== parsed.investigationId) {
+          res.status(400).json({
+            error: 'Evidence record does not belong to the referenced investigation.',
+            code: 'EVIDENCE_INVESTIGATION_MISMATCH',
+          });
+          return;
+        }
 
         const record = await repo.createBlacklistDecision({
           record: {

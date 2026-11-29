@@ -747,7 +747,18 @@ export class FirestoreRepository implements OfferTrustRepository {
   }): Promise<OfferDocument> {
     try {
       return await this.db.runTransaction(async (tx) => {
-        const docToSave: OfferDocument = { ...params.doc, isDemo: false };
+        const dupSnap = await tx.get(
+          this.col('offerDocuments').where('sha256', '==', params.doc.sha256).limit(5),
+        );
+        const existingDup = dupSnap.docs
+          .map((d) => d.data() as OfferDocument)
+          .find((d) => !isDemoMarked(d) && d.id !== params.doc.id);
+
+        const docToSave: OfferDocument = {
+          ...params.doc,
+          duplicateOfDocumentId: params.doc.duplicateOfDocumentId ?? existingDup?.id,
+          isDemo: false,
+        };
         tx.set(this.col('offerDocuments').doc(docToSave.id), stripUndefined(docToSave));
         for (const notif of params.adminNotifications) {
           tx.set(

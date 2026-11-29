@@ -76,7 +76,8 @@ export const investigationUpdateSchema = z.object({
 export const evidenceRecordSchema = z.object({
   evidenceType: z.string().trim().min(2).max(64),
   summary: z.string().trim().min(5).max(1000),
-  verifiedByAdmin: z.boolean().default(true),
+  /** Evidence is submitted unverified; admin verifies separately */
+  verifiedByAdmin: z.boolean().default(false),
 });
 
 export const blacklistDecisionSchema = z.object({

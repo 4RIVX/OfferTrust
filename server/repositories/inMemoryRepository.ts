@@ -517,7 +517,14 @@ export class InMemoryRepository implements OfferTrustRepository {
     audit: AuditLog;
   }): Promise<OfferDocument> {
     return this.runTx(() => {
-      const doc = structuredClone({ ...params.doc, isDemo: this.isDemoRepository });
+      const existingDup = this.state.offerDocuments.find(
+        (d) => d.sha256 === params.doc.sha256 && d.id !== params.doc.id,
+      );
+      const doc = structuredClone({
+        ...params.doc,
+        duplicateOfDocumentId: params.doc.duplicateOfDocumentId ?? existingDup?.id,
+        isDemo: this.isDemoRepository,
+      });
       this.state.offerDocuments.push(doc);
       for (const notif of params.adminNotifications) {
         this.state.notifications.unshift(

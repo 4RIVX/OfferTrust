@@ -234,16 +234,16 @@ export class GcsPrivateStorageAdapter implements PrivateDocumentStorageAdapter {
       if (pap !== 'enforced') {
         warningParts.push('Public access prevention is not enforced');
       }
+      const securityOk = uniform && pap === 'enforced';
       return {
-        ok: true,
+        ok: securityOk,
         driver: 'gcs',
         bucketName: this.bucketName,
         uniformBucketLevelAccess: uniform,
         publicAccessPrevention: pap,
-        message:
-          warningParts.length > 0
-            ? `Bucket reachable, security hardening recommended: ${warningParts.join('; ')}.`
-            : 'Private GCS bucket verified (uniform access & public access prevention enforced).',
+        message: securityOk
+          ? 'Private GCS bucket verified (uniform access & public access prevention enforced).'
+          : `Bucket reachable but security controls are missing: ${warningParts.join('; ')}. Enable uniform bucket-level access and public access prevention.`,
       };
     } catch (err) {
       return {

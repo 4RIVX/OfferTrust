@@ -3,7 +3,9 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 describe('Firestore Security Rules Structural Invariant Audit', () => {
-  const rulesText = fs.readFileSync(path.resolve(process.cwd(), 'firestore.rules'), 'utf8');
+  const rulesText = fs
+    .readFileSync(path.resolve(process.cwd(), 'firestore.rules'), 'utf8')
+    .replace(/\r\n/g, '\n');
 
   it('enforces default-deny catch-all and rules_version 2 without hardcoded admin emails', () => {
     expect(rulesText).toContain("rules_version = '2';");

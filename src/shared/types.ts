@@ -292,7 +292,20 @@ export interface EvidenceRecord {
   submittedByUid: string;
   evidenceType: string;
   summary: string;
+  /** SHA-256 hash of the attached evidence file, if any */
+  attachmentSha256?: string;
+  /** Private storage key for the evidence attachment */
+  attachmentStorageKey?: string;
+  /** Original filename of the attached evidence */
+  attachmentFileName?: string;
+  /** Size of the attached evidence file in bytes */
+  attachmentSizeBytes?: number;
+  /** Whether an admin has reviewed and verified this evidence */
   verifiedByAdmin: boolean;
+  /** UID of the admin who verified (separate from submitter) */
+  verifiedByAdminUid?: string;
+  /** Timestamp when admin verification occurred */
+  verifiedAt?: string;
   isDemo?: boolean;
   createdAt: string;
 }

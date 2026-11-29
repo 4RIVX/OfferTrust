@@ -293,21 +293,30 @@ describe('OfferTrust API Integration & Security Tests (Demo Sandbox & RBAC)', ()
     });
     expect(badBl.status).toBe(400);
 
-    // 3. Attach verified evidence
+    // 3. Attach evidence (reporter submits unverified, admin verifies separately)
     const evRes = await fetch(`${baseUrl}/api/investigations/${reportJson.investigation.id}/evidence`, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${adminToken}`,
+        Authorization: `Bearer ${candidateToken}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
         evidenceType: 'DOMAIN_FORENSIC_LOG',
         summary: 'Verified corporate MX/DKIM mismatch log signed by security team.',
-        verifiedByAdmin: true,
       }),
     });
     expect(evRes.status).toBe(201);
-    const evJson = (await evRes.json()) as { evidenceRecord: { id: string } };
+    const evJson = (await evRes.json()) as { evidenceRecord: { id: string; verifiedByAdmin: boolean } };
+    expect(evJson.evidenceRecord.verifiedByAdmin).toBe(false);
+
+    // 3b. Separate admin verifies the evidence
+    const verifyEvRes = await fetch(`${baseUrl}/api/evidence/${evJson.evidenceRecord.id}/verify`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    expect(verifyEvRes.status).toBe(200);
+    const verifyEvJson = (await verifyEvRes.json()) as { evidenceRecord: { verifiedByAdmin: boolean } };
+    expect(verifyEvJson.evidenceRecord.verifiedByAdmin).toBe(true);
 
     // 4. Confirm blacklist decision backed by verified evidence
     const goodBl = await fetch(`${baseUrl}/api/blacklist/decisions`, {
