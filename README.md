@@ -1,5 +1,7 @@
 # OfferTrust
 
+[![CI](https://github.com/4RIVX/OfferTrust/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/4RIVX/OfferTrust/actions/workflows/ci.yml)
+
 **Verified Offers. Transparent Hiring. Trusted Recruitment.**
 
 > Secure AI-powered recruitment offer verification platform featuring duplicate detection, consent-based compensation sharing, fraud investigation, and evidence-backed accountability.
@@ -136,10 +138,11 @@ OfferTrust enforces **zero-trust, role-aware, and consent-gated** business logic
    ```bash
    npm run lint
    npm test
+   npm run test:coverage
    npm run test:rules
    npm run test:emulator
    ```
-   The default test suite excludes the separately managed Firestore Emulator test. Current line coverage is **43.81%**, with a 20% minimum threshold.
+   `npm run test:coverage` starts the Firestore Emulator and runs all tests with coverage enabled. The default `npm test` command excludes the emulator test. Current coverage is **60.57% lines** (60.01% statements, 51.11% branches, and 68.03% functions), with thresholds of 60%, 60%, 51%, and 68%, respectively.
 5. **Build and run production bundle**:
    ```bash
    npm run build
