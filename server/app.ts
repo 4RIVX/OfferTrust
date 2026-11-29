@@ -23,10 +23,8 @@ import {
   evidenceRecordSchema,
   fraudReportSchema,
   investigationUpdateSchema,
-  onboardingSchema,
   organizationCreateSchema,
   orgMemberSchema,
-  profileUpdateSchema,
   resolveAppealSchema,
   updateOfferStatusSchema,
   verifyOfferDecisionSchema,
@@ -37,20 +35,20 @@ import type {
   OfferDocument,
   Organization,
   OrganizationMember,
-  UserProfile,
 } from '../src/shared/types.ts';
 import { computeAnalyticsOverview, computeCompensationAnalytics } from './analytics.ts';
 import { buildGuidance, type AssistantGuidanceData } from './assistant.ts';
 import { loadServerConfig, validateServerConfig, type ServerConfig } from './config.ts';
 import { analyzeOfferWithGemini, extractPdfText, redactPiiForAi } from './geminiExtractor.ts';
 import { createRouteHelpers } from './lib/routeHelpers.ts';
+import { createAuthRouter } from './routes/auth.ts';
+import type { RouteDependencies } from './routes/types.ts';
 import {
   type AuthenticatedRequest,
   createAuthMiddleware,
   type FirebaseTokenVerifier,
   requireProfile,
   requireRole,
-  requireVerifiedEmail,
 } from './middleware/auth.ts';
 import { FirestoreRepository } from './repositories/firestoreRepository.ts';
 import { InMemoryRepository } from './repositories/inMemoryRepository.ts';
@@ -65,7 +63,6 @@ import {
   generateSafeId,
   sanitizeText,
   sha256Hex,
-  signDemoToken,
   validatePdfSignature,
 } from './security.ts';
 import {
@@ -122,19 +119,20 @@ export function createApp(options: CreateAppOptions = {}) {
 
   const app = express();
   const maxUploadBytes = config.maxPdfUploadBytes;
-  const {
-    repoFor,
-    parsePagination,
-    getCachedAnalyticsInputs,
-    buildAudit,
-    isVerifiedActiveOrgMember,
-  } = createRouteHelpers({
+  const helpers = createRouteHelpers({
     productionRepo,
     demoRepo,
     generateCorrelationId,
     generateSafeId,
     sanitizeText,
   });
+  const {
+    repoFor,
+    parsePagination,
+    getCachedAnalyticsInputs,
+    buildAudit,
+    isVerifiedActiveOrgMember,
+  } = helpers;
 
   app.set('trust proxy', 1);
   app.use(compression());
@@ -242,6 +240,19 @@ export function createApp(options: CreateAppOptions = {}) {
     limits: { fileSize: maxUploadBytes, files: 1 },
   });
 
+  const routeDependencies: RouteDependencies = {
+    config,
+    productionRepo,
+    demoRepo,
+    storage,
+    authenticate,
+    upload,
+    maxUploadBytes,
+    helpers,
+  };
+
+  app.use(createAuthRouter(routeDependencies));
+
   // Health Check (verifies real DB + Private Storage accessibility)
   app.get('/api/health', async (_req: Request, res: Response) => {
     const [database, storageHealth] = await Promise.all([
@@ -273,278 +284,6 @@ export function createApp(options: CreateAppOptions = {}) {
       timestamp: new Date().toISOString(),
     });
   });
-
-  // Public Demo Persona Directory (isolated synthetic personas)
-  app.get('/api/demo/personas', async (_req: Request, res: Response, next: NextFunction) => {
-    try {
-      if (!config.enableDemoMode || !demoRepo) {
-        res.json({ personas: [], demoModeEnabled: false });
-        return;
-      }
-      const users = await demoRepo.listUsers();
-      const personas = users
-        .filter((u) => u.isDemo)
-        .map((u) => ({
-          uid: u.uid,
-          displayName: u.displayName,
-          email: u.email,
-          role: u.role,
-          headline: u.headline,
-          organizationId: u.organizationId,
-        }));
-      res.json({ personas, demoModeEnabled: true });
-    } catch (err) {
-      next(err);
-    }
-  });
-
-  // Issue isolated HMAC token for demo persona
-  app.post('/api/auth/demo-session', async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      if (!config.enableDemoMode || !demoRepo) {
-        res.status(403).json({
-          error: 'Demo sandbox mode is disabled in this environment.',
-          code: 'DEMO_MODE_DISABLED',
-        });
-        return;
-      }
-      const uid = typeof req.body?.uid === 'string' ? req.body.uid.trim() : '';
-      const persona = uid ? await demoRepo.getUserByUid(uid) : null;
-      if (!persona || !persona.isDemo) {
-        res.status(404).json({ error: 'Demo persona not found.', code: 'NOT_FOUND' });
-        return;
-      }
-      const token = signDemoToken(persona.uid, persona.email, 43200, config.sessionSigningSecret);
-      await demoRepo.appendAuditLog(
-        buildAudit({
-          actorUid: persona.uid,
-          actorRole: persona.role,
-          action: 'DEMO_SESSION_STARTED',
-          targetEntity: `user:${persona.uid}`,
-          metadataSummary: `Demo persona sign-in as ${persona.role}`,
-          isDemo: true,
-        }),
-      );
-      res.json({ token, user: persona });
-    } catch (err) {
-      next(err);
-    }
-  });
-
-  app.post(
-    '/api/demo/reset',
-    authenticate,
-    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-      try {
-        if (!req.authContext?.isDemo || !demoRepo?.resetDemoData) {
-          res
-            .status(403)
-            .json({ error: 'Reset is restricted to demo sessions.', code: 'FORBIDDEN' });
-          return;
-        }
-        await demoRepo.resetDemoData();
-        res.json({ reset: true });
-      } catch (err) {
-        next(err);
-      }
-    },
-  );
-
-  // Auth endpoints
-  app.get('/api/auth/me', authenticate, (req: AuthenticatedRequest, res: Response) => {
-    const ctx = req.authContext!;
-    res.json({
-      uid: ctx.uid,
-      email: ctx.email,
-      emailVerified: ctx.emailVerified,
-      displayName: ctx.displayName,
-      isDemo: ctx.isDemo,
-      profile: ctx.profile,
-    });
-  });
-
-  app.get(
-    '/api/auth/session',
-    authenticate,
-    requireVerifiedEmail,
-    (req: AuthenticatedRequest, res: Response) => {
-      const ctx = req.authContext!;
-      res.json({
-        uid: ctx.uid,
-        email: ctx.email,
-        emailVerified: ctx.emailVerified,
-        displayName: ctx.displayName,
-        isDemo: ctx.isDemo,
-        profile: ctx.profile,
-      });
-    },
-  );
-
-  app.post(
-    '/api/auth/profile',
-    authenticate,
-    requireVerifiedEmail,
-    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-      try {
-        const ctx = req.authContext!;
-        if (ctx.isDemo) {
-          res.status(403).json({
-            error: 'Demo personas cannot change role assignments.',
-            code: 'FORBIDDEN',
-          });
-          return;
-        }
-
-        const parsed = onboardingSchema.parse(req.body);
-        if (parsed.role === 'PLATFORM_ADMIN') {
-          res.status(403).json({
-            error: 'Cannot self-assign Platform Admin role.',
-            code: 'FORBIDDEN',
-          });
-          return;
-        }
-
-        const now = new Date().toISOString();
-        const isOrgRole = parsed.role === 'HR' || parsed.role === 'COMPANY_ADMIN';
-
-        if (isOrgRole && (!parsed.organizationName || parsed.organizationName.length < 2)) {
-          res.status(400).json({
-            error: 'Organization name is required for HR and Company Admin onboarding.',
-            code: 'ORG_REQUIRED',
-          });
-          return;
-        }
-
-        const onboardingState = parsed.role === 'CANDIDATE' ? 'VERIFIED' : 'VERIFICATION_PENDING';
-
-        const newProfile: UserProfile = {
-          uid: ctx.uid,
-          email: ctx.email.toLowerCase(),
-          displayName: sanitizeText(parsed.displayName),
-          role: parsed.role,
-          onboardingState,
-          phone: parsed.phone ? sanitizeText(parsed.phone) : undefined,
-          location: parsed.location ? sanitizeText(parsed.location) : undefined,
-          headline: parsed.headline ? sanitizeText(parsed.headline) : undefined,
-          isDemo: false,
-          createdAt: now,
-          updatedAt: now,
-        };
-
-        let newOrg: Organization | undefined;
-        let newMember: OrganizationMember | undefined;
-
-        if (isOrgRole && parsed.organizationName) {
-          const newOrgId = generateSafeId('org');
-          newOrg = {
-            id: newOrgId,
-            name: sanitizeText(parsed.organizationName),
-            domain: sanitizeText(parsed.organizationDomain || 'pending-verification.org'),
-            verificationStatus: 'PENDING',
-            adminUid: ctx.uid,
-            verificationDocSummary: 'Submitted during onboarding; awaiting administrative review.',
-            isDemo: false,
-            createdAt: now,
-            updatedAt: now,
-          };
-          newMember = {
-            id: `${newOrgId}_${ctx.uid}`,
-            organizationId: newOrgId,
-            userUid: ctx.uid,
-            userName: sanitizeText(parsed.displayName),
-            userEmail: ctx.email.toLowerCase(),
-            memberRole: parsed.role as 'HR' | 'COMPANY_ADMIN',
-            canVerifyOffers: parsed.role === 'COMPANY_ADMIN',
-            canIssueOffers: parsed.role === 'COMPANY_ADMIN',
-            status: 'PENDING',
-            isDemo: false,
-            createdAt: now,
-            updatedAt: now,
-          };
-        }
-
-        const result = await productionRepo.onboardUser({
-          profile: newProfile,
-          existingOrgName: isOrgRole ? parsed.organizationName : undefined,
-          newOrg,
-          newMember,
-          buildMember: isOrgRole
-            ? (matchedOrgId: string) => ({
-                id: `${matchedOrgId}_${ctx.uid}`,
-                organizationId: matchedOrgId,
-                userUid: ctx.uid,
-                userName: sanitizeText(parsed.displayName),
-                userEmail: ctx.email.toLowerCase(),
-                memberRole: parsed.role as 'HR' | 'COMPANY_ADMIN',
-                canVerifyOffers: false,
-                canIssueOffers: false,
-                status: 'PENDING',
-                isDemo: false,
-                createdAt: now,
-                updatedAt: now,
-              })
-            : undefined,
-          audit: buildAudit({
-            actorUid: ctx.uid,
-            actorRole: newProfile.role,
-            action: 'USER_ONBOARDED',
-            targetEntity: `user:${ctx.uid}`,
-            metadataSummary: `Role=${newProfile.role}, OnboardingState=${newProfile.onboardingState}`,
-            isDemo: false,
-          }),
-        });
-
-        res.status(201).json(result);
-      } catch (err) {
-        next(err);
-      }
-    },
-  );
-
-  // Candidate profile & offers
-  app.get(
-    '/api/candidates/me',
-    authenticate,
-    requireProfile,
-    (req: AuthenticatedRequest, res: Response) => {
-      res.json({ profile: req.authContext!.profile });
-    },
-  );
-
-  app.patch(
-    '/api/candidates/me',
-    authenticate,
-    requireProfile,
-    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-      try {
-        const ctx = req.authContext!;
-        const repo = repoFor(ctx);
-        const parsed = profileUpdateSchema.parse(req.body);
-        const profile = ctx.profile!;
-
-        const updated = await repo.updateUserProfile(
-          profile.uid,
-          {
-            displayName: parsed.displayName ? sanitizeText(parsed.displayName) : undefined,
-            phone: parsed.phone !== undefined ? sanitizeText(parsed.phone) : undefined,
-            location: parsed.location !== undefined ? sanitizeText(parsed.location) : undefined,
-            headline: parsed.headline !== undefined ? sanitizeText(parsed.headline) : undefined,
-          },
-          buildAudit({
-            actorUid: profile.uid,
-            actorRole: profile.role,
-            action: 'PROFILE_UPDATED',
-            targetEntity: `user:${profile.uid}`,
-            isDemo: ctx.isDemo,
-          }),
-        );
-
-        res.json({ profile: updated });
-      } catch (err) {
-        next(err);
-      }
-    },
-  );
 
   app.get(
     '/api/candidates/me/offers',
