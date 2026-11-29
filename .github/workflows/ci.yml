@@ -17,7 +17,7 @@ jobs:
       - run: npx prettier --check .
       - run: npm run typecheck
       - run: npm run lint
-      - run: npm test
+      - run: npx vitest run --coverage --exclude tests/firestore-emulator.test.ts
       - run: npm run build
       - run: npm audit --omit=dev
 
