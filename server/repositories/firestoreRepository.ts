@@ -48,6 +48,10 @@ import {
   countAuditLogs as countAuditLogsInFirestore,
   listAuditLogs as listAuditLogsInFirestore,
 } from './firestore/auditLogs.ts';
+import {
+  listNotifications as listNotificationsInFirestore,
+  markNotificationRead as markNotificationReadInFirestore,
+} from './firestore/notifications.ts';
 
 export function getOrInitFirebaseAdminApp(projectId: string): App {
   if (getApps().length > 0) {
@@ -1706,36 +1710,14 @@ export class FirestoreRepository implements OfferTrustRepository {
   }
 
   async listNotifications(recipientUid: string): Promise<NotificationItem[]> {
-    try {
-      const snap = await this.col('notifications').where('recipientUid', '==', recipientUid).get();
-      return snap.docs
-        .map((d) => d.data() as NotificationItem)
-        .filter((n) => !isDemoMarked(n))
-        .map(isProductionRecord)
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    } catch (err) {
-      mapFirestoreError(err, 'listNotifications');
-    }
+    return listNotificationsInFirestore(this.context, recipientUid);
   }
 
   async markNotificationRead(
     notifId: string,
     recipientUid: string,
   ): Promise<NotificationItem | null> {
-    try {
-      return await this.db.runTransaction(async (tx) => {
-        const ref = this.col('notifications').doc(notifId);
-        const snap = await tx.get(ref);
-        if (!snap.exists || isDemoMarked(snap.data())) return null;
-        const notif = isProductionRecord(snap.data() as NotificationItem);
-        if (notif.recipientUid !== recipientUid) return null;
-        const updated = { ...notif, read: true };
-        tx.update(ref, { read: true });
-        return updated;
-      });
-    } catch (err) {
-      mapFirestoreError(err, 'markNotificationRead');
-    }
+    return markNotificationReadInFirestore(this.context, notifId, recipientUid);
   }
 
   async appendAuditLog(audit: AuditLog): Promise<void> {
