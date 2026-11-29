@@ -71,6 +71,7 @@ export function LoginPage() {
 
               {error && (
                 <div
+                  id="login-error"
                   role="alert"
                   className="mb-4 p-3 text-sm text-red-800 bg-red-50 border border-red-200 rounded-lg"
                 >
@@ -81,6 +82,7 @@ export function LoginPage() {
               <button
                 type="button"
                 disabled={busyUid !== null}
+                aria-describedby={error ? 'login-error' : undefined}
                 onClick={() => void handleGoogleLogin()}
                 className="w-full inline-flex items-center justify-center gap-2.5 px-4 py-3 text-sm font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800 disabled:opacity-60 transition-colors"
               >
@@ -113,6 +115,7 @@ export function LoginPage() {
                   key={persona.uid}
                   type="button"
                   disabled={busyUid !== null}
+                  aria-describedby={error ? 'login-error' : undefined}
                   onClick={() => void handleDemoLogin(persona.uid)}
                   className="w-full text-left p-3.5 border border-slate-200 rounded-lg hover:border-slate-400 hover:bg-slate-50 transition-colors flex items-center justify-between gap-4 disabled:opacity-60"
                 >

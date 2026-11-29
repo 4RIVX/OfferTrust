@@ -76,6 +76,7 @@ export function ConsentRequestsPage() {
         )}
         {error && (
           <div
+            id="consent-error"
             role="alert"
             className="p-4 text-sm text-red-800 bg-red-50 border border-red-200 rounded-xl"
           >
@@ -134,6 +135,7 @@ export function ConsentRequestsPage() {
                       <>
                         <button
                           type="button"
+                          aria-describedby={error ? 'consent-error' : undefined}
                           onClick={() => void handleAction(req.id, 'approve')}
                           className="px-3.5 py-1.5 text-xs font-semibold text-white bg-emerald-800 rounded-lg hover:bg-emerald-700"
                         >
@@ -141,6 +143,7 @@ export function ConsentRequestsPage() {
                         </button>
                         <button
                           type="button"
+                          aria-describedby={error ? 'consent-error' : undefined}
                           onClick={() => void handleAction(req.id, 'reject')}
                           className="px-3.5 py-1.5 text-xs font-semibold text-red-800 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100"
                         >
@@ -152,6 +155,7 @@ export function ConsentRequestsPage() {
                     {profile?.role === 'CANDIDATE' && req.status === 'APPROVED' && (
                       <button
                         type="button"
+                        aria-describedby={error ? 'consent-error' : undefined}
                         onClick={() => void handleAction(req.id, 'revoke')}
                         className="px-3.5 py-1.5 text-xs font-semibold text-red-800 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100"
                       >

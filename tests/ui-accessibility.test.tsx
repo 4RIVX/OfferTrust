@@ -4,12 +4,17 @@ import { fireEvent, render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
+import { apiFetch } from '../src/lib/api';
 import { StatusBadge } from '../src/components/StatusBadge';
 import { UnauthorizedPage } from '../src/pages/UnauthorizedPage';
 import { OfferTrustAssistant } from '../src/components/OfferTrustAssistant';
 import { UploadOfferPage } from '../src/pages/UploadOfferPage';
 import { LoginPage } from '../src/pages/LoginPage';
 import { ConsentRequestsPage } from '../src/pages/ConsentRequestsPage';
+import { AppealsPage } from '../src/pages/AppealsPage';
+import { BlacklistPage } from '../src/pages/BlacklistPage';
+import { FraudReportingPage } from '../src/pages/FraudReportingPage';
+import { SettingsPage } from '../src/pages/SettingsPage';
 import { AdminDashboardPage } from '../src/pages/AdminDashboardPage';
 import { CandidateDashboardPage } from '../src/pages/CandidateDashboardPage';
 import { CompanyDashboardPage } from '../src/pages/CompanyDashboardPage';
@@ -29,8 +34,10 @@ const mockAuthState = {
   isDemo: true,
   demoPersonas: [],
   loginWithGoogle: vi.fn(),
+  loginDemoPersona: vi.fn(),
   loginAsDemo: vi.fn(),
   logout: vi.fn(),
+  resetDemoWorkspace: vi.fn(),
 };
 
 vi.mock('../src/context/AuthContext', () => ({
@@ -57,6 +64,10 @@ vi.mock('../src/lib/api', () => ({
         ],
       };
     }
+    if (path === '/api/fraud/reports') return { reports: [] };
+    if (path === '/api/blacklist/appeals') return { appeals: [] };
+    if (path === '/api/blacklist') return { blacklistRecords: [] };
+    if (path === '/api/investigations') return { investigations: [], evidenceRecords: [] };
     if (path === '/api/consent') return { consentRequests: [] };
     if (path === '/api/admin/overview') {
       return {
@@ -188,6 +199,130 @@ describe('OfferTrust UI & Accessibility Tests', () => {
 
     expect(getByRole('main')).toBeInTheDocument();
     expect(await findByText(/no compensation access requests found/i)).toBeInTheDocument();
+  });
+
+  it('FraudReportingPage links field validation errors to invalid controls', async () => {
+    const { getByRole, getByLabelText, getByText, findByText } = render(
+      <MemoryRouter>
+        <FraudReportingPage />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(getByRole('button', { name: /submit fraud report/i }));
+
+    const descriptionField = getByLabelText(/detailed description/i);
+    const descriptionError = await findByText(/at least 10 characters/i);
+    expect(descriptionField).toHaveAttribute('aria-invalid', 'true');
+    expect(descriptionField).toHaveAttribute('aria-describedby', 'fraud-desc-error');
+    expect(descriptionError).toHaveAttribute('role', 'alert');
+    expect(getByText(/correct the highlighted fields/i)).toHaveAttribute('role', 'alert');
+  });
+
+  it('AppealsPage links statement validation errors to the field', async () => {
+    const { getByRole, getByLabelText, findByText } = render(
+      <MemoryRouter>
+        <AppealsPage />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(getByRole('button', { name: /submit appeal/i }));
+
+    const statementField = getByLabelText(/appeal statement/i);
+    expect(await findByText(/appeal statement must be at least 10 characters/i)).toHaveAttribute(
+      'role',
+      'alert',
+    );
+    expect(statementField).toHaveAttribute('aria-invalid', 'true');
+    expect(statementField).toHaveAttribute('aria-describedby', 'app-stmt-error');
+  });
+
+  it('BlacklistPage explains missing investigation and evidence references', async () => {
+    const { getByRole, getByLabelText, findByText } = render(
+      <MemoryRouter>
+        <BlacklistPage />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(getByRole('button', { name: /record blacklist decision/i }));
+
+    const investigationField = getByLabelText(/investigation reference/i);
+    expect(await findByText(/investigation reference is required/i)).toHaveAttribute(
+      'role',
+      'alert',
+    );
+    expect(investigationField).toHaveAttribute('aria-invalid', 'true');
+    expect(investigationField).toHaveAttribute('aria-describedby', 'bl-inv-error');
+    expect(getByLabelText(/verified evidence record/i)).toHaveAttribute(
+      'aria-describedby',
+      'bl-ev-error',
+    );
+  });
+
+  it('LoginPage associates sign-in failures with the sign-in action', async () => {
+    mockAuthState.loginWithGoogle.mockRejectedValueOnce(new Error('Google sign-in unavailable'));
+    const { getByRole, findByRole } = render(
+      <MemoryRouter>
+        <LoginPage />
+      </MemoryRouter>,
+    );
+    const loginButton = getByRole('button', { name: /continue with google/i });
+
+    fireEvent.click(loginButton);
+
+    expect(await findByRole('alert')).toHaveTextContent('Google sign-in unavailable');
+    expect(loginButton).toHaveAttribute('aria-describedby', 'login-error');
+  });
+
+  it('SettingsPage associates reset failures with the reset action', async () => {
+    mockAuthState.resetDemoWorkspace.mockRejectedValueOnce(new Error('Workspace reset unavailable'));
+    const { getByRole, findByRole } = render(
+      <MemoryRouter>
+        <SettingsPage />
+      </MemoryRouter>,
+    );
+    const resetButton = getByRole('button', { name: /reset demo sandbox/i });
+
+    fireEvent.click(resetButton);
+
+    expect(await findByRole('alert')).toHaveTextContent('Workspace reset unavailable');
+    expect(resetButton).toHaveAttribute('aria-describedby', 'settings-error');
+  });
+
+  it('ConsentRequestsPage associates action failures with the consent action', async () => {
+    vi.mocked(apiFetch)
+      .mockImplementationOnce(async () =>
+        ({
+          consentRequests: [
+            {
+              id: 'consent_test',
+              candidateUid: 'u_test_cand',
+              candidateName: 'Test Candidate',
+              organizationId: 'org_test',
+              organizationName: 'Test Organization',
+              offerId: 'offer_test',
+              requestingHrUid: 'hr_test',
+              requestingHrName: 'Test HR',
+              requestedFields: 'compensation',
+              status: 'PENDING',
+              requestedAt: '2026-11-01T00:00:00.000Z',
+              expiresAt: '2026-12-01T00:00:00.000Z',
+            },
+          ],
+        }) as never,
+      )
+      .mockRejectedValueOnce(new Error('Consent action unavailable'));
+    const { getByRole, findByRole } = render(
+      <MemoryRouter>
+        <ConsentRequestsPage />
+      </MemoryRouter>,
+    );
+    const approveButton = await findByRole('button', { name: /approve access/i });
+
+    fireEvent.click(approveButton);
+
+    expect(await findByRole('alert')).toHaveTextContent('Consent action unavailable');
+    expect(approveButton).toHaveAttribute('aria-describedby', 'consent-error');
+    expect(getByRole('main')).toBeInTheDocument();
   });
 
   it('UploadOfferPage associates validation messages with invalid form fields', async () => {

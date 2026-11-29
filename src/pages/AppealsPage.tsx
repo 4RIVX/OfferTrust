@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AppShell } from '../components/AppShell';
+import { FieldError } from '../components/FieldError';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch } from '../lib/api';
+import { getFormFieldErrors, type FormFieldErrors } from '../lib/formErrors';
+import { appealSchema } from '../shared/schemas';
 import type { Appeal } from '../shared/types';
 
 export function AppealsPage() {
@@ -13,6 +16,7 @@ export function AppealsPage() {
   const [statement, setStatement] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FormFieldErrors>({});
 
   const loadAppeals = useCallback(async () => {
     setError(null);
@@ -34,10 +38,18 @@ export function AppealsPage() {
     e.preventDefault();
     setError(null);
     setMessage(null);
+    setFieldErrors({});
+    const validation = appealSchema.safeParse({ targetRecordId, targetType, statement });
+    if (!validation.success) {
+      setFieldErrors(getFormFieldErrors(validation.error.issues));
+      setError('Please correct the highlighted fields.');
+      return;
+    }
+
     try {
       const res = await apiFetch<{ appeal: Appeal }>('/api/blacklist/appeals', {
         method: 'POST',
-        body: JSON.stringify({ targetRecordId, targetType, statement }),
+        body: JSON.stringify(validation.data),
       });
       setStatement('');
       setMessage(`Appeal ${res.appeal.id} submitted for review.`);
@@ -83,6 +95,7 @@ export function AppealsPage() {
           )}
           {error && (
             <div
+              id="appeal-form-error"
               role="alert"
               className="mb-4 p-3 text-xs text-red-800 bg-red-50 border border-red-200 rounded-lg"
             >
@@ -90,7 +103,7 @@ export function AppealsPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
             <div>
               <label htmlFor="app-type" className="block text-xs font-medium text-slate-700 mb-1">
                 Appeal Category
@@ -98,12 +111,18 @@ export function AppealsPage() {
               <select
                 id="app-type"
                 value={targetType}
-                onChange={(e) => setTargetType(e.target.value as 'BLACKLIST' | 'OFFER_REJECTION')}
+                aria-invalid={Boolean(fieldErrors.targetType)}
+                aria-describedby={fieldErrors.targetType ? 'app-type-error' : undefined}
+                onChange={(e) => {
+                  setTargetType(e.target.value as 'BLACKLIST' | 'OFFER_REJECTION');
+                  setFieldErrors((current) => ({ ...current, targetType: undefined }));
+                }}
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
               >
                 <option value="BLACKLIST">Blacklist Enforcement Decision</option>
                 <option value="OFFER_REJECTION">Offer Verification Rejection</option>
               </select>
+              <FieldError id="app-type-error" error={fieldErrors.targetType} />
             </div>
             <div>
               <label htmlFor="app-target" className="block text-xs font-medium text-slate-700 mb-1">
@@ -113,9 +132,15 @@ export function AppealsPage() {
                 id="app-target"
                 required
                 value={targetRecordId}
-                onChange={(e) => setTargetRecordId(e.target.value)}
+                aria-invalid={Boolean(fieldErrors.targetRecordId)}
+                aria-describedby={fieldErrors.targetRecordId ? 'app-target-error' : undefined}
+                onChange={(e) => {
+                  setTargetRecordId(e.target.value);
+                  setFieldErrors((current) => ({ ...current, targetRecordId: undefined }));
+                }}
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono"
               />
+              <FieldError id="app-target-error" error={fieldErrors.targetRecordId} />
             </div>
             <div>
               <label htmlFor="app-stmt" className="block text-xs font-medium text-slate-700 mb-1">
@@ -126,10 +151,16 @@ export function AppealsPage() {
                 rows={4}
                 required
                 value={statement}
-                onChange={(e) => setStatement(e.target.value)}
+                aria-invalid={Boolean(fieldErrors.statement)}
+                aria-describedby={fieldErrors.statement ? 'app-stmt-error' : undefined}
+                onChange={(e) => {
+                  setStatement(e.target.value);
+                  setFieldErrors((current) => ({ ...current, statement: undefined }));
+                }}
                 placeholder="Provide clarifying evidence, official corporate attestation, or audit context..."
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
               />
+              <FieldError id="app-stmt-error" error={fieldErrors.statement} />
             </div>
             <button
               type="submit"

@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AppShell } from '../components/AppShell';
+import { FieldError } from '../components/FieldError';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch } from '../lib/api';
+import { getFormFieldErrors, type FormFieldErrors } from '../lib/formErrors';
+import { fraudReportSchema } from '../shared/schemas';
 import type { FraudCategory, FraudReport } from '../shared/types';
 
 export function FraudReportingPage() {
@@ -14,6 +17,7 @@ export function FraudReportingPage() {
   const [supportingEvidence, setSupportingEvidence] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FormFieldErrors>({});
 
   const loadReports = useCallback(async () => {
     setError(null);
@@ -35,15 +39,23 @@ export function FraudReportingPage() {
     e.preventDefault();
     setError(null);
     setMessage(null);
+    setFieldErrors({});
+    const validation = fraudReportSchema.safeParse({
+      category,
+      relatedOfferId,
+      description,
+      supportingEvidence,
+    });
+    if (!validation.success) {
+      setFieldErrors(getFormFieldErrors(validation.error.issues));
+      setError('Please correct the highlighted fields.');
+      return;
+    }
+
     try {
       const res = await apiFetch<{ report: FraudReport }>('/api/fraud/reports', {
         method: 'POST',
-        body: JSON.stringify({
-          category,
-          relatedOfferId,
-          description,
-          supportingEvidence,
-        }),
+        body: JSON.stringify(validation.data),
       });
       setDescription('');
       setSupportingEvidence('');
@@ -76,6 +88,7 @@ export function FraudReportingPage() {
           )}
           {error && (
             <div
+              id="fraud-form-error"
               role="alert"
               className="mb-4 p-3 text-xs text-red-800 bg-red-50 border border-red-200 rounded-lg"
             >
@@ -83,7 +96,7 @@ export function FraudReportingPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
             <div>
               <label htmlFor="fraud-cat" className="block text-xs font-medium text-slate-700 mb-1">
                 Report Category
@@ -91,7 +104,12 @@ export function FraudReportingPage() {
               <select
                 id="fraud-cat"
                 value={category}
-                onChange={(e) => setCategory(e.target.value as FraudCategory)}
+                aria-invalid={Boolean(fieldErrors.category)}
+                aria-describedby={fieldErrors.category ? 'fraud-cat-error' : undefined}
+                onChange={(e) => {
+                  setCategory(e.target.value as FraudCategory);
+                  setFieldErrors((current) => ({ ...current, category: undefined }));
+                }}
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
               >
                 <option value="FAKE_OFFER_LETTER">Fake Offer Letter</option>
@@ -102,6 +120,7 @@ export function FraudReportingPage() {
                 <option value="MISLEADING_INFORMATION">Misleading Recruitment Information</option>
                 <option value="OTHER">Other</option>
               </select>
+              <FieldError id="fraud-cat-error" error={fieldErrors.category} />
             </div>
 
             <div>
@@ -115,9 +134,15 @@ export function FraudReportingPage() {
                 id="fraud-offer"
                 required
                 value={relatedOfferId}
-                onChange={(e) => setRelatedOfferId(e.target.value)}
+                aria-invalid={Boolean(fieldErrors.relatedOfferId)}
+                aria-describedby={fieldErrors.relatedOfferId ? 'fraud-offer-error' : undefined}
+                onChange={(e) => {
+                  setRelatedOfferId(e.target.value);
+                  setFieldErrors((current) => ({ ...current, relatedOfferId: undefined }));
+                }}
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono"
               />
+              <FieldError id="fraud-offer-error" error={fieldErrors.relatedOfferId} />
             </div>
 
             <div>
@@ -129,10 +154,16 @@ export function FraudReportingPage() {
                 rows={4}
                 required
                 value={description}
-                onChange={(e) => setDescription(e.target.value)}
+                aria-invalid={Boolean(fieldErrors.description)}
+                aria-describedby={fieldErrors.description ? 'fraud-desc-error' : undefined}
+                onChange={(e) => {
+                  setDescription(e.target.value);
+                  setFieldErrors((current) => ({ ...current, description: undefined }));
+                }}
                 placeholder="Describe the discrepancy, sender domain, or forged offer indicators..."
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
               />
+              <FieldError id="fraud-desc-error" error={fieldErrors.description} />
             </div>
 
             <div>
@@ -143,10 +174,18 @@ export function FraudReportingPage() {
                 id="fraud-ev"
                 rows={2}
                 value={supportingEvidence}
-                onChange={(e) => setSupportingEvidence(e.target.value)}
+                aria-invalid={Boolean(fieldErrors.supportingEvidence)}
+                aria-describedby={
+                  fieldErrors.supportingEvidence ? 'fraud-ev-error' : undefined
+                }
+                onChange={(e) => {
+                  setSupportingEvidence(e.target.value);
+                  setFieldErrors((current) => ({ ...current, supportingEvidence: undefined }));
+                }}
                 placeholder="Email headers, hash reference, or company HR confirmation note..."
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
               />
+              <FieldError id="fraud-ev-error" error={fieldErrors.supportingEvidence} />
             </div>
 
             <button

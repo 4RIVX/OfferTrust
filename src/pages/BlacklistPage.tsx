@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AppShell } from '../components/AppShell';
+import { FieldError } from '../components/FieldError';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch } from '../lib/api';
+import { getFormFieldErrors, type FormFieldErrors } from '../lib/formErrors';
+import { blacklistDecisionSchema } from '../shared/schemas';
 import type {
   BlacklistEntityType,
   BlacklistRecord,
@@ -26,6 +29,7 @@ export function BlacklistPage() {
   >('CONFIRMED');
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FormFieldErrors>({});
 
   const loadData = useCallback(async () => {
     setError(null);
@@ -63,18 +67,26 @@ export function BlacklistPage() {
     e.preventDefault();
     setError(null);
     setMessage(null);
+    setFieldErrors({});
+    const validation = blacklistDecisionSchema.safeParse({
+      entityType,
+      targetEntityId,
+      targetLabel: targetLabel.trim() || undefined,
+      investigationId,
+      evidenceRecordId,
+      reason,
+      status,
+    });
+    if (!validation.success) {
+      setFieldErrors(getFormFieldErrors(validation.error.issues));
+      setError('Please correct the highlighted fields.');
+      return;
+    }
+
     try {
       const res = await apiFetch<{ blacklistRecord: BlacklistRecord }>('/api/blacklist/decisions', {
         method: 'POST',
-        body: JSON.stringify({
-          entityType,
-          targetEntityId,
-          targetLabel,
-          investigationId,
-          evidenceRecordId,
-          reason,
-          status,
-        }),
+        body: JSON.stringify(validation.data),
       });
       setTargetEntityId('');
       setTargetLabel('');
@@ -108,6 +120,7 @@ export function BlacklistPage() {
         )}
         {error && (
           <div
+            id="blacklist-form-error"
             role="alert"
             className="p-4 text-sm text-red-800 bg-red-50 border border-red-200 rounded-xl"
           >
@@ -120,7 +133,7 @@ export function BlacklistPage() {
             <h2 className="text-base font-semibold text-slate-950 mb-4">
               Record Enforcement Decision
             </h2>
-            <form onSubmit={handleCreateDecision} className="space-y-3">
+            <form onSubmit={handleCreateDecision} noValidate className="space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label
@@ -132,13 +145,19 @@ export function BlacklistPage() {
                   <select
                     id="bl-type"
                     value={entityType}
-                    onChange={(e) => setEntityType(e.target.value as BlacklistEntityType)}
+                    aria-invalid={Boolean(fieldErrors.entityType)}
+                    aria-describedby={fieldErrors.entityType ? 'bl-type-error' : undefined}
+                    onChange={(e) => {
+                      setEntityType(e.target.value as BlacklistEntityType);
+                      setFieldErrors((current) => ({ ...current, entityType: undefined }));
+                    }}
                     className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                   >
                     <option value="CANDIDATE">Candidate</option>
                     <option value="HR">HR</option>
                     <option value="COMPANY">Company</option>
                   </select>
+                  <FieldError id="bl-type-error" error={fieldErrors.entityType} />
                 </div>
                 <div>
                   <label
@@ -150,7 +169,12 @@ export function BlacklistPage() {
                   <select
                     id="bl-status"
                     value={status}
-                    onChange={(e) => setStatus(e.target.value as typeof status)}
+                    aria-invalid={Boolean(fieldErrors.status)}
+                    aria-describedby={fieldErrors.status ? 'bl-status-error' : undefined}
+                    onChange={(e) => {
+                      setStatus(e.target.value as typeof status);
+                      setFieldErrors((current) => ({ ...current, status: undefined }));
+                    }}
                     className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                   >
                     <option value="UNDER_INVESTIGATION">Under Investigation</option>
@@ -158,6 +182,7 @@ export function BlacklistPage() {
                     <option value="SUSPENDED">Suspended</option>
                     <option value="OVERTURNED">Overturned</option>
                   </select>
+                  <FieldError id="bl-status-error" error={fieldErrors.status} />
                 </div>
               </div>
 
@@ -172,10 +197,18 @@ export function BlacklistPage() {
                   id="bl-target"
                   required
                   value={targetEntityId}
-                  onChange={(e) => setTargetEntityId(e.target.value)}
+                  aria-invalid={Boolean(fieldErrors.targetEntityId)}
+                  aria-describedby={
+                    fieldErrors.targetEntityId ? 'bl-target-error' : undefined
+                  }
+                  onChange={(e) => {
+                    setTargetEntityId(e.target.value);
+                    setFieldErrors((current) => ({ ...current, targetEntityId: undefined }));
+                  }}
                   placeholder="ext_recruiter_102"
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono"
                 />
+                <FieldError id="bl-target-error" error={fieldErrors.targetEntityId} />
               </div>
 
               <div>
@@ -185,10 +218,16 @@ export function BlacklistPage() {
                 <input
                   id="bl-label"
                   value={targetLabel}
-                  onChange={(e) => setTargetLabel(e.target.value)}
+                  aria-invalid={Boolean(fieldErrors.targetLabel)}
+                  aria-describedby={fieldErrors.targetLabel ? 'bl-label-error' : undefined}
+                  onChange={(e) => {
+                    setTargetLabel(e.target.value);
+                    setFieldErrors((current) => ({ ...current, targetLabel: undefined }));
+                  }}
                   placeholder="Unverified agency domain"
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                 />
+                <FieldError id="bl-label-error" error={fieldErrors.targetLabel} />
               </div>
 
               <div>
@@ -198,15 +237,24 @@ export function BlacklistPage() {
                 <select
                   id="bl-inv"
                   value={investigationId}
-                  onChange={(e) => setInvestigationId(e.target.value)}
+                  aria-invalid={Boolean(fieldErrors.investigationId)}
+                  aria-describedby={
+                    fieldErrors.investigationId ? 'bl-inv-error' : undefined
+                  }
+                  onChange={(e) => {
+                    setInvestigationId(e.target.value);
+                    setFieldErrors((current) => ({ ...current, investigationId: undefined }));
+                  }}
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white font-mono"
                 >
+                  <option value="">Select an investigation</option>
                   {investigations.map((i) => (
                     <option key={i.id} value={i.id}>
                       {i.id} ({i.status})
                     </option>
                   ))}
                 </select>
+                <FieldError id="bl-inv-error" error={fieldErrors.investigationId} />
               </div>
 
               <div>
@@ -216,9 +264,15 @@ export function BlacklistPage() {
                 <select
                   id="bl-ev"
                   value={evidenceRecordId}
-                  onChange={(e) => setEvidenceRecordId(e.target.value)}
+                  aria-invalid={Boolean(fieldErrors.evidenceRecordId)}
+                  aria-describedby={fieldErrors.evidenceRecordId ? 'bl-ev-error' : undefined}
+                  onChange={(e) => {
+                    setEvidenceRecordId(e.target.value);
+                    setFieldErrors((current) => ({ ...current, evidenceRecordId: undefined }));
+                  }}
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white font-mono"
                 >
+                  <option value="">Select a verified evidence record</option>
                   {evidence
                     .filter((e) => !investigationId || e.investigationId === investigationId)
                     .map((e) => (
@@ -227,6 +281,7 @@ export function BlacklistPage() {
                       </option>
                     ))}
                 </select>
+                <FieldError id="bl-ev-error" error={fieldErrors.evidenceRecordId} />
               </div>
 
               <div>
@@ -241,9 +296,15 @@ export function BlacklistPage() {
                   rows={3}
                   required
                   value={reason}
-                  onChange={(e) => setReason(e.target.value)}
+                  aria-invalid={Boolean(fieldErrors.reason)}
+                  aria-describedby={fieldErrors.reason ? 'bl-reason-error' : undefined}
+                  onChange={(e) => {
+                    setReason(e.target.value);
+                    setFieldErrors((current) => ({ ...current, reason: undefined }));
+                  }}
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                 />
+                <FieldError id="bl-reason-error" error={fieldErrors.reason} />
               </div>
 
               <button

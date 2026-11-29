@@ -36,6 +36,7 @@ export function SettingsPage() {
         )}
         {error && (
           <div
+            id="settings-error"
             role="alert"
             className="p-4 text-sm text-red-800 bg-red-50 border border-red-200 rounded-xl"
           >
@@ -84,6 +85,7 @@ export function SettingsPage() {
             <button
               type="button"
               disabled={busy}
+              aria-describedby={error ? 'settings-error' : undefined}
               onClick={() => void handleReset()}
               className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-slate-900 border border-slate-300 rounded-lg hover:bg-slate-100 disabled:opacity-60 shrink-0"
             >
