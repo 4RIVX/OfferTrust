@@ -52,6 +52,7 @@ import {
   listNotifications as listNotificationsInFirestore,
   markNotificationRead as markNotificationReadInFirestore,
 } from './firestore/notifications.ts';
+import { getAnalyticsInputs as getAnalyticsInputsFromFirestore } from './firestore/analytics.ts';
 
 export function getOrInitFirebaseAdminApp(projectId: string): App {
   if (getApps().length > 0) {
@@ -1738,39 +1739,7 @@ export class FirestoreRepository implements OfferTrustRepository {
   }
 
   async getAnalyticsInputs() {
-    try {
-      const [orgSnap, offerSnap, invSnap, vReqSnap, vEvtSnap] = await Promise.all([
-        this.col('organizations').get(),
-        this.col('offers').get(),
-        this.col('investigations').get(),
-        this.col('verificationRequests').get(),
-        this.col('verificationEvents').get(),
-      ]);
-      return {
-        organizations: orgSnap.docs
-          .map((d) => d.data() as Organization)
-          .filter((x) => !isDemoMarked(x))
-          .map(isProductionRecord),
-        offers: offerSnap.docs
-          .map((d) => d.data() as Offer)
-          .filter((x) => !isDemoMarked(x))
-          .map(isProductionRecord),
-        investigations: invSnap.docs
-          .map((d) => d.data() as Investigation)
-          .filter((x) => !isDemoMarked(x))
-          .map(isProductionRecord),
-        verificationRequests: vReqSnap.docs
-          .map((d) => d.data() as VerificationRequest)
-          .filter((x) => !isDemoMarked(x))
-          .map(isProductionRecord),
-        verificationEvents: vEvtSnap.docs
-          .map((d) => d.data() as VerificationEvent)
-          .filter((x) => !isDemoMarked(x))
-          .map(isProductionRecord),
-      };
-    } catch (err) {
-      mapFirestoreError(err, 'getAnalyticsInputs');
-    }
+    return getAnalyticsInputsFromFirestore(this.context);
   }
 
   async getAdminOverviewStats() {
