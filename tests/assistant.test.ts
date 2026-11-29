@@ -123,6 +123,31 @@ describe('buildGuidance', () => {
     ]);
   });
 
+  it('warns about duplicate fingerprints and ignores revoked or expired consent grants', () => {
+    const result = buildGuidance(
+      makeProfile('CANDIDATE'),
+      {
+        offers: [makeOffer({ duplicateFlag: true })],
+        consents: [
+          makeConsent({ id: 'active', expiresAt: new Date(now + dayMs).toISOString() }),
+          makeConsent({
+            id: 'revoked',
+            revokedAt: new Date(now - dayMs).toISOString(),
+            expiresAt: new Date(now + dayMs).toISOString(),
+          }),
+          makeConsent({ id: 'expired', expiresAt: new Date(now - dayMs).toISOString() }),
+        ],
+      },
+      now,
+    );
+
+    expect(result.items.map((item) => item.title)).toEqual([
+      'Duplicate document fingerprint detected',
+      '1 compensation consent(s) expiring soon',
+    ]);
+    expect(result.items[0].priority).toBe('medium');
+  });
+
   it('builds verified HR guidance with stale work and expiring consent in priority order', () => {
     const result = buildGuidance(
       makeProfile('HR'),

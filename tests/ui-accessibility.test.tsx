@@ -10,6 +10,11 @@ import { OfferTrustAssistant } from '../src/components/OfferTrustAssistant';
 import { UploadOfferPage } from '../src/pages/UploadOfferPage';
 import { LoginPage } from '../src/pages/LoginPage';
 import { ConsentRequestsPage } from '../src/pages/ConsentRequestsPage';
+import { AdminDashboardPage } from '../src/pages/AdminDashboardPage';
+import { CandidateDashboardPage } from '../src/pages/CandidateDashboardPage';
+import { CompanyDashboardPage } from '../src/pages/CompanyDashboardPage';
+import { CoordinatorDashboardPage } from '../src/pages/CoordinatorDashboardPage';
+import { HrDashboardPage } from '../src/pages/HrDashboardPage';
 
 const mockAuthState = {
   profile: {
@@ -53,6 +58,50 @@ vi.mock('../src/lib/api', () => ({
       };
     }
     if (path === '/api/consent') return { consentRequests: [] };
+    if (path === '/api/admin/overview') {
+      return {
+        stats: {
+          totalUsers: 0,
+          pendingOrgVerifications: 0,
+          totalOffers: 0,
+          openFraudReports: 0,
+          activeBlacklistRecords: 0,
+          pendingAppeals: 0,
+        },
+      };
+    }
+    if (path.startsWith('/api/admin/audit-logs')) return { auditLogs: [] };
+    if (path === '/api/candidates/me/offers') return { offers: [] };
+    if (path === '/api/audit-logs/me') return { auditLogs: [] };
+    if (path === '/api/analytics/overview') {
+      return {
+        overview: {
+          totalParticipatingCompanies: 0,
+          verifiedCompanies: 0,
+          totalSubmittedOffers: 0,
+          totalVerifiedOffers: 0,
+          pendingVerification: 0,
+          rejectedOffers: 0,
+          duplicateDetections: 0,
+          activeInvestigations: 0,
+          averageVerificationHours: null,
+        },
+      };
+    }
+    if (path === '/api/organizations') {
+      return {
+        organizations: [
+          {
+            id: 'org_test',
+            name: 'Test Organization',
+            domain: 'test.example',
+            verificationStatus: 'PENDING',
+          },
+        ],
+      };
+    }
+    if (path === '/api/organizations/members') return { members: [] };
+    if (path === '/api/offers' || path.startsWith('/api/offers?')) return { offers: [] };
     return {};
   }),
 }));
@@ -157,11 +206,21 @@ describe('OfferTrust UI & Accessibility Tests', () => {
   });
 
   it.each([
-    ['LoginPage', <LoginPage />],
-    ['ConsentRequestsPage', <ConsentRequestsPage />],
-    ['UploadOfferPage', <UploadOfferPage />],
-  ])('%s has no axe accessibility violations', async (_pageName, page) => {
-    const { container } = render(<MemoryRouter>{page}</MemoryRouter>);
+    ['LoginPage', <LoginPage />, /sign in to offertrust/i],
+    ['ConsentRequestsPage', <ConsentRequestsPage />, /no compensation access requests found/i],
+    ['UploadOfferPage', <UploadOfferPage />, /private offer document upload/i],
+    ['AdminDashboardPage', <AdminDashboardPage />, 'Users'],
+    [
+      'CandidateDashboardPage',
+      <CandidateDashboardPage />,
+      /you have not submitted any recruitment offers yet/i,
+    ],
+    ['CompanyDashboardPage', <CompanyDashboardPage />, 'Test Organization'],
+    ['CoordinatorDashboardPage', <CoordinatorDashboardPage />, 'Test Organization'],
+    ['HrDashboardPage', <HrDashboardPage />, /no matching offers found/i],
+  ])('%s has no axe accessibility violations', async (_pageName, page, readyText) => {
+    const { container, findByText } = render(<MemoryRouter>{page}</MemoryRouter>);
+    await findByText(readyText);
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
 
     const results = await axe(container);

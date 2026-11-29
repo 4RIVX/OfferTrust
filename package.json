@@ -17,7 +17,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run --exclude tests/firestore-emulator.test.ts",
-    "test:coverage": "vitest run --coverage --exclude tests/firestore-emulator.test.ts",
+    "test:coverage": "firebase emulators:exec --only firestore --project data-blend-vc62s \"vitest run --coverage\"",
     "format": "prettier --write .",
     "test:rules": "eslint firestore.rules",
     "test:emulator": "firebase emulators:exec --only firestore --project data-blend-vc62s \"vitest run tests/firestore-emulator.test.ts\""

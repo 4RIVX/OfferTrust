@@ -140,6 +140,17 @@ describe('OfferTrust API Integration & Security Tests (Demo Sandbox & RBAC)', ()
     expect(pageOne.auditLogs[0].id).not.toBe(pageTwo.auditLogs[0].id);
   });
 
+  it('clamps an invalid page to one and caps an oversized offer page limit', async () => {
+    const response = await fetch(`${baseUrl}/api/offers?page=0&limit=99999`, {
+      headers: { Authorization: `Bearer ${coordinatorToken}` },
+    });
+    const body = (await response.json()) as { page: number; limit: number };
+
+    expect(response.status).toBe(200);
+    expect(body.page).toBe(1);
+    expect(body.limit).toBe(50);
+  });
+
   it('blocks privilege escalation and unauthorized role access across endpoints', async () => {
     const adminOverview = await fetch(`${baseUrl}/api/admin/overview`, {
       headers: { Authorization: `Bearer ${candidateToken}` },
@@ -375,6 +386,47 @@ describe('OfferTrust API Integration & Security Tests (Demo Sandbox & RBAC)', ()
       investigation: { id: string };
     };
 
+    const missingInvestigationEvidence = await fetch(
+      `${baseUrl}/api/investigations/inv_missing/evidence`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${candidateToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ evidenceType: 'DOMAIN_FORENSIC_LOG', summary: 'No investigation.' }),
+      },
+    );
+    expect(missingInvestigationEvidence.status).toBe(404);
+
+    const unauthorizedEvidence = await fetch(
+      `${baseUrl}/api/investigations/${reportJson.investigation.id}/evidence`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${hrVertexToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ evidenceType: 'DOMAIN_FORENSIC_LOG', summary: 'Not the reporter.' }),
+      },
+    );
+    expect(unauthorizedEvidence.status).toBe(403);
+
+    const emptyEvidence = new FormData();
+    emptyEvidence.append('evidenceType', 'DOMAIN_FORENSIC_LOG');
+    emptyEvidence.append('summary', 'An empty attachment must be rejected.');
+    emptyEvidence.append('file', new Blob([], { type: 'application/octet-stream' }), 'empty.bin');
+    const emptyEvidenceResponse = await fetch(
+      `${baseUrl}/api/investigations/${reportJson.investigation.id}/evidence`,
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${candidateToken}` },
+        body: emptyEvidence,
+      },
+    );
+    expect(emptyEvidenceResponse.status).toBe(400);
+    expect(await emptyEvidenceResponse.json()).toMatchObject({ code: 'EMPTY_FILE' });
+
     // 2. Reject blacklist decision without verified evidence
     const badBl = await fetch(`${baseUrl}/api/blacklist/decisions`, {
       method: 'POST',
@@ -489,6 +541,43 @@ describe('OfferTrust API Integration & Security Tests (Demo Sandbox & RBAC)', ()
     });
     expect(appealRes.status).toBe(201);
     const appealJson = (await appealRes.json()) as { appeal: { id: string } };
+
+    const candidateAppeals = await fetch(`${baseUrl}/api/blacklist/appeals`, {
+      headers: { Authorization: `Bearer ${candidateToken}` },
+    });
+    expect(candidateAppeals.status).toBe(200);
+    expect((await candidateAppeals.json()).appeals).toEqual([]);
+
+    const adminAppeals = await fetch(`${baseUrl}/api/blacklist/appeals`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    expect(adminAppeals.status).toBe(200);
+    expect((await adminAppeals.json()).appeals).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: appealJson.appeal.id })]),
+    );
+
+    const nonAdminResolution = await fetch(
+      `${baseUrl}/api/blacklist/appeals/${appealJson.appeal.id}`,
+      {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${hrVertexToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ status: 'UPHELD', resolutionNote: 'Not authorized.' }),
+      },
+    );
+    expect(nonAdminResolution.status).toBe(403);
+
+    const missingResolution = await fetch(`${baseUrl}/api/blacklist/appeals/appeal_missing`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${adminToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ status: 'DENIED', resolutionNote: 'No appeal exists.' }),
+    });
+    expect(missingResolution.status).toBe(404);
 
     const resolveRes = await fetch(`${baseUrl}/api/blacklist/appeals/${appealJson.appeal.id}`, {
       method: 'PATCH',
