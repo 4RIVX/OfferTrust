@@ -71,7 +71,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Register synchronously so token getter never lags behind state updates
   registerTokenGetter(async () => {
     if (demoTokenRef.current) return demoTokenRef.current;
-    if (auth.currentUser) {
+    if (auth?.currentUser) {
       return auth.currentUser.getIdToken();
     }
     return null;
@@ -105,6 +105,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [setDemoToken]);
 
   useEffect(() => {
+    if (!auth) {
+      setLoading(false);
+      return;
+    }
+
     const unsub = onAuthStateChanged(auth, async (user) => {
       setFirebaseUser(user);
       if (demoTokenRef.current) {
@@ -139,7 +144,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     async (uid: string) => {
       setLoading(true);
       try {
-        if (auth.currentUser) {
+        if (auth?.currentUser) {
           await signOutFirebase();
         }
         const res = await fetch('/api/auth/demo-session', {
