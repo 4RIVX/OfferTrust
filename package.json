@@ -66,7 +66,7 @@
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "eslint-plugin-react-hooks": "^7.1.1",
     "firebase": "^13.4.0",
-    "firebase-tools": "^14.0.0",
+    "firebase-tools": "^15.37.0",
     "jsdom": "^26.1.0",
     "prettier": "^3.10.1",
     "tailwindcss": "^4.3.3",
@@ -78,6 +78,7 @@
     "vitest-axe": "^0.1.0"
   },
   "overrides": {
-    "glob": "^14.0.6"
+    "glob": "^14.0.6",
+    "@grpc/grpc-js": "^1.14.7"
   }
 }
