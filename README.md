@@ -142,7 +142,7 @@ OfferTrust enforces **zero-trust, role-aware, and consent-gated** business logic
    npm run test:rules
    npm run test:emulator
    ```
-   `npm run test:coverage` starts the Firestore Emulator and runs all tests with coverage enabled. The default `npm test` command excludes the emulator test. Non-emulator coverage is **54.75% lines** (54.39% statements, 48.00% branches, and 54.03% functions); emulator-backed coverage is **67.43% lines** (66.81% statements, 55.33% branches, and 75.76% functions). Thresholds are mode-specific: 54/54/47/53% without the emulator and 67/66/55/75% with it (lines/statements/branches/functions).
+   `npm run test:coverage` starts the Firestore Emulator and runs all tests with coverage enabled. The default `npm test` command excludes the emulator test. Non-emulator coverage is **61.14% lines** (60.95% statements, 52.97% branches, and 61.92% functions); emulator-backed coverage is **73.83% lines** (73.37% statements, 60.30% branches, and 83.65% functions). Thresholds are mode-specific: 60/60/52/61% without the emulator and 73/73/60/83% with it (lines/statements/branches/functions).
 5. **Build and run production bundle**:
    ```bash
    npm run build
