@@ -175,9 +175,7 @@ export function FraudReportingPage() {
                 rows={2}
                 value={supportingEvidence}
                 aria-invalid={Boolean(fieldErrors.supportingEvidence)}
-                aria-describedby={
-                  fieldErrors.supportingEvidence ? 'fraud-ev-error' : undefined
-                }
+                aria-describedby={fieldErrors.supportingEvidence ? 'fraud-ev-error' : undefined}
                 onChange={(e) => {
                   setSupportingEvidence(e.target.value);
                   setFieldErrors((current) => ({ ...current, supportingEvidence: undefined }));

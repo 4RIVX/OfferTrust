@@ -274,7 +274,9 @@ describe('OfferTrust UI & Accessibility Tests', () => {
   });
 
   it('SettingsPage associates reset failures with the reset action', async () => {
-    mockAuthState.resetDemoWorkspace.mockRejectedValueOnce(new Error('Workspace reset unavailable'));
+    mockAuthState.resetDemoWorkspace.mockRejectedValueOnce(
+      new Error('Workspace reset unavailable'),
+    );
     const { getByRole, findByRole } = render(
       <MemoryRouter>
         <SettingsPage />
@@ -290,25 +292,26 @@ describe('OfferTrust UI & Accessibility Tests', () => {
 
   it('ConsentRequestsPage associates action failures with the consent action', async () => {
     vi.mocked(apiFetch)
-      .mockImplementationOnce(async () =>
-        ({
-          consentRequests: [
-            {
-              id: 'consent_test',
-              candidateUid: 'u_test_cand',
-              candidateName: 'Test Candidate',
-              organizationId: 'org_test',
-              organizationName: 'Test Organization',
-              offerId: 'offer_test',
-              requestingHrUid: 'hr_test',
-              requestingHrName: 'Test HR',
-              requestedFields: 'compensation',
-              status: 'PENDING',
-              requestedAt: '2026-11-01T00:00:00.000Z',
-              expiresAt: '2026-12-01T00:00:00.000Z',
-            },
-          ],
-        }) as never,
+      .mockImplementationOnce(
+        async () =>
+          ({
+            consentRequests: [
+              {
+                id: 'consent_test',
+                candidateUid: 'u_test_cand',
+                candidateName: 'Test Candidate',
+                organizationId: 'org_test',
+                organizationName: 'Test Organization',
+                offerId: 'offer_test',
+                requestingHrUid: 'hr_test',
+                requestingHrName: 'Test HR',
+                requestedFields: 'compensation',
+                status: 'PENDING',
+                requestedAt: '2026-11-01T00:00:00.000Z',
+                expiresAt: '2026-12-01T00:00:00.000Z',
+              },
+            ],
+          }) as never,
       )
       .mockRejectedValueOnce(new Error('Consent action unavailable'));
     const { getByRole, findByRole } = render(

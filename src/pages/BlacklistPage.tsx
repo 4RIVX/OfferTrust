@@ -198,9 +198,7 @@ export function BlacklistPage() {
                   required
                   value={targetEntityId}
                   aria-invalid={Boolean(fieldErrors.targetEntityId)}
-                  aria-describedby={
-                    fieldErrors.targetEntityId ? 'bl-target-error' : undefined
-                  }
+                  aria-describedby={fieldErrors.targetEntityId ? 'bl-target-error' : undefined}
                   onChange={(e) => {
                     setTargetEntityId(e.target.value);
                     setFieldErrors((current) => ({ ...current, targetEntityId: undefined }));
@@ -238,9 +236,7 @@ export function BlacklistPage() {
                   id="bl-inv"
                   value={investigationId}
                   aria-invalid={Boolean(fieldErrors.investigationId)}
-                  aria-describedby={
-                    fieldErrors.investigationId ? 'bl-inv-error' : undefined
-                  }
+                  aria-describedby={fieldErrors.investigationId ? 'bl-inv-error' : undefined}
                   onChange={(e) => {
                     setInvestigationId(e.target.value);
                     setFieldErrors((current) => ({ ...current, investigationId: undefined }));

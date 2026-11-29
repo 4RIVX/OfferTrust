@@ -27,11 +27,7 @@ import type {
   VerificationEvent,
   VerificationRequest,
 } from '../../src/shared/types.ts';
-import type {
-  ConsentRequestListFilter,
-  OfferCountFilter,
-  OfferListFilter,
-} from './types.ts';
+import type { ConsentRequestListFilter, OfferCountFilter, OfferListFilter } from './types.ts';
 import { sanitizeText } from '../security.ts';
 import {
   type DatabaseHealthReport,
@@ -1196,17 +1192,15 @@ export class FirestoreRepository implements OfferTrustRepository {
         items = await loadByField('candidateUid', filter.candidateUid);
       } else if (filter?.offerId) {
         items = await loadByField('offerId', filter.offerId);
-      } else if (
-        filter?.organizationId &&
-        filter.requestingHrUid &&
-        filter.limit !== undefined
-      ) {
+      } else if (filter?.organizationId && filter.requestingHrUid && filter.limit !== undefined) {
         const [organizationRequests, hrRequests] = await Promise.all([
           loadByField('organizationId', filter.organizationId),
           loadByField('requestingHrUid', filter.requestingHrUid),
         ]);
         items = Array.from(
-          new Map([...organizationRequests, ...hrRequests].map((request) => [request.id, request])).values(),
+          new Map(
+            [...organizationRequests, ...hrRequests].map((request) => [request.id, request]),
+          ).values(),
         );
       } else if (filter?.requestingHrUid && filter.limit !== undefined) {
         items = await loadByField('requestingHrUid', filter.requestingHrUid);

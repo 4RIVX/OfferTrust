@@ -832,9 +832,7 @@ export class InMemoryRepository implements OfferTrustRepository {
     if (filter?.offerId) {
       items = items.filter((c) => c.offerId === filter.offerId);
     }
-    return structuredClone(
-      filter?.limit === undefined ? items : items.slice(0, filter.limit),
-    );
+    return structuredClone(filter?.limit === undefined ? items : items.slice(0, filter.limit));
   }
 
   async getConsentRequestById(consentId: string): Promise<ConsentRequest | null> {
