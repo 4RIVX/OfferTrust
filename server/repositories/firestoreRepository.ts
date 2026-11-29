@@ -1,6 +1,9 @@
 import { getApp, getApps, initializeApp, type App } from 'firebase-admin/app';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import {
+  matchesOfferSearch,
+  paginateItems,
+  sortOffersNewestFirst,
   validateOfferStatusTransition,
   validateVerificationTransition,
 } from '../../src/shared/domain.ts';
@@ -24,6 +27,7 @@ import type {
   VerificationEvent,
   VerificationRequest,
 } from '../../src/shared/types.ts';
+import type { OfferCountFilter, OfferListFilter } from './types.ts';
 import { sanitizeText } from '../security.ts';
 import {
   type DatabaseHealthReport,
@@ -889,19 +893,25 @@ export class FirestoreRepository implements OfferTrustRepository {
     }
   }
 
-  async listOffers(filter?: {
-    candidateUid?: string;
-    organizationId?: string;
-    status?: string;
-  }): Promise<Offer[]> {
+  private buildOffersQuery(filter?: OfferCountFilter): FirebaseFirestore.Query {
+    let query: FirebaseFirestore.Query = this.col('offers');
+    if (filter?.candidateUid) {
+      query = query.where('candidateUid', '==', filter.candidateUid);
+    }
+    if (filter?.organizationId) {
+      query = query.where('organizationId', '==', filter.organizationId);
+    }
+    if (filter?.status) {
+      query = query.where('verificationStatus', '==', filter.status);
+    }
+    return query;
+  }
+
+  async listOffers(filter?: OfferListFilter): Promise<Offer[]> {
     try {
-      let query: FirebaseFirestore.Query = this.col('offers');
-      if (filter?.candidateUid) {
-        query = query.where('candidateUid', '==', filter.candidateUid);
-      } else if (filter?.organizationId) {
-        query = query.where('organizationId', '==', filter.organizationId);
-      } else if (filter?.status) {
-        query = query.where('verificationStatus', '==', filter.status);
+      let query = this.buildOffersQuery(filter).orderBy('createdAt', 'desc');
+      if (!filter?.search && filter?.limit !== undefined) {
+        query = query.offset(filter.offset ?? 0).limit(filter.limit);
       }
 
       const snap = await query.get();
@@ -909,13 +919,29 @@ export class FirestoreRepository implements OfferTrustRepository {
         .map((d) => d.data() as Offer)
         .filter((o) => !isDemoMarked(o))
         .map(isProductionRecord);
-
-      if (filter?.status) {
-        items = items.filter((o) => o.verificationStatus === filter.status);
+      if (filter?.search) {
+        items = items.filter((offer) =>
+          matchesOfferSearch(offer, filter.search!, filter.searchFields),
+        );
       }
-      return items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      const sorted = sortOffersNewestFirst(items);
+      return filter?.search && filter.limit !== undefined
+        ? paginateItems(sorted, filter.limit, filter.offset ?? 0)
+        : sorted;
     } catch (err) {
       mapFirestoreError(err, 'listOffers');
+    }
+  }
+
+  async countOffers(filter?: OfferCountFilter): Promise<number> {
+    try {
+      if (filter?.search) {
+        return (await this.listOffers(filter)).length;
+      }
+      const result = await this.buildOffersQuery(filter).count().get();
+      return result.data().count;
+    } catch (err) {
+      mapFirestoreError(err, 'countOffers');
     }
   }
 
@@ -1749,28 +1775,44 @@ export class FirestoreRepository implements OfferTrustRepository {
     actorUid?: string;
     targetEntity?: string;
     limit?: number;
+    offset?: number;
   }): Promise<AuditLog[]> {
     try {
-      let snap: FirebaseFirestore.QuerySnapshot;
+      let query: FirebaseFirestore.Query = this.col('auditLogs');
       if (options.actorUid) {
-        snap = await this.col('auditLogs').where('actorUid', '==', options.actorUid).get();
-      } else if (options.targetEntity) {
-        snap = await this.col('auditLogs')
-          .where('targetEntity', '==', options.targetEntity)
-          .get();
-      } else {
-        snap = await this.col('auditLogs').get();
+        query = query.where('actorUid', '==', options.actorUid);
       }
+      if (options.targetEntity) {
+        query = query.where('targetEntity', '==', options.targetEntity);
+      }
+      const snap = await query
+        .orderBy('createdAt', 'desc')
+        .offset(options.offset ?? 0)
+        .limit(options.limit ?? 100)
+        .get();
 
-      const items = snap.docs
+      return snap.docs
         .map((d) => d.data() as AuditLog)
         .filter((a) => !isDemoMarked(a))
-        .map(isProductionRecord)
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-
-      return items.slice(0, options.limit ?? 100);
+        .map(isProductionRecord);
     } catch (err) {
       mapFirestoreError(err, 'listAuditLogs');
+    }
+  }
+
+  async countAuditLogs(options: { actorUid?: string; targetEntity?: string }): Promise<number> {
+    try {
+      let query: FirebaseFirestore.Query = this.col('auditLogs');
+      if (options.actorUid) {
+        query = query.where('actorUid', '==', options.actorUid);
+      }
+      if (options.targetEntity) {
+        query = query.where('targetEntity', '==', options.targetEntity);
+      }
+      const result = await query.count().get();
+      return result.data().count;
+    } catch (err) {
+      mapFirestoreError(err, 'countAuditLogs');
     }
   }
 

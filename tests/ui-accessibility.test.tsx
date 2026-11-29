@@ -2,11 +2,14 @@
 import '@testing-library/jest-dom/vitest';
 import { fireEvent, render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { axe } from 'vitest-axe';
 import { StatusBadge } from '../src/components/StatusBadge';
 import { UnauthorizedPage } from '../src/pages/UnauthorizedPage';
 import { OfferTrustAssistant } from '../src/components/OfferTrustAssistant';
 import { UploadOfferPage } from '../src/pages/UploadOfferPage';
+import { LoginPage } from '../src/pages/LoginPage';
+import { ConsentRequestsPage } from '../src/pages/ConsentRequestsPage';
 
 const mockAuthState = {
   profile: {
@@ -49,9 +52,12 @@ vi.mock('../src/lib/api', () => ({
         ],
       };
     }
+    if (path === '/api/consent') return { consentRequests: [] };
     return {};
   }),
 }));
+
+afterEach(() => vi.restoreAllMocks());
 
 describe('OfferTrust UI & Accessibility Tests', () => {
   it('StatusBadge always renders explicit human-readable text alongside status styling', () => {
@@ -111,5 +117,54 @@ describe('OfferTrust UI & Accessibility Tests', () => {
     fireEvent.click(consentCheckbox);
     expect(consentCheckbox.checked).toBe(true);
     expect(getByRole('button', { name: /generate & upload sample pdf/i })).toBeInTheDocument();
+  });
+
+  it('LoginPage provides a primary heading and labeled sign-in action', () => {
+    const { getByRole } = render(
+      <MemoryRouter>
+        <LoginPage />
+      </MemoryRouter>,
+    );
+
+    expect(getByRole('heading', { level: 1, name: /sign in to offertrust/i })).toBeInTheDocument();
+    expect(getByRole('button', { name: /continue with google/i })).toBeInTheDocument();
+  });
+
+  it('ConsentRequestsPage renders its empty state after loading', async () => {
+    const { findByText, getByRole } = render(
+      <MemoryRouter>
+        <ConsentRequestsPage />
+      </MemoryRouter>,
+    );
+
+    expect(getByRole('main')).toBeInTheDocument();
+    expect(await findByText(/no compensation access requests found/i)).toBeInTheDocument();
+  });
+
+  it('UploadOfferPage associates validation messages with invalid form fields', async () => {
+    const { getByRole, getByLabelText, findByText } = render(
+      <MemoryRouter>
+        <UploadOfferPage />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(getByRole('button', { name: /submit for verification/i }));
+
+    const companyField = getByLabelText(/company name/i);
+    expect(await findByText(/company name is required/i)).toBeInTheDocument();
+    expect(companyField).toHaveAttribute('aria-invalid', 'true');
+    expect(companyField).toHaveAttribute('aria-describedby', 'offer-company-error');
+  });
+
+  it.each([
+    ['LoginPage', <LoginPage />],
+    ['ConsentRequestsPage', <ConsentRequestsPage />],
+    ['UploadOfferPage', <UploadOfferPage />],
+  ])('%s has no axe accessibility violations', async (_pageName, page) => {
+    const { container } = render(<MemoryRouter>{page}</MemoryRouter>);
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+
+    const results = await axe(container);
+    expect(results.violations).toEqual([]);
   });
 });

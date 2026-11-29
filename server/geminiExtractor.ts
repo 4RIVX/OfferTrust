@@ -32,6 +32,7 @@ export async function analyzeOfferWithGemini(extractedText: string): Promise<{
   errorMessage?: string;
 }> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
+  const model = process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite';
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
     return {
       extraction: null,
@@ -60,7 +61,7 @@ export async function analyzeOfferWithGemini(extractedText: string): Promise<{
 
     const sanitizedForAi = redactPiiForAi(extractedText).slice(0, 12000);
     const response = await ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
+      model,
       contents: `Extract structured recruitment offer details and detect potential anomalies (e.g., inconsistent math, missing issuing authority, suspicious phrasing, altered compensation patterns) from this PII-redacted offer letter text:\n\n${sanitizedForAi}`,
       config: {
         systemInstruction:

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Download, FilePlus2, LockKeyhole, ShieldAlert } from 'lucide-react';
+import candidateAvatar from '../assets/images/avatar-candidate.webp';
 import { AppShell } from '../components/AppShell';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
@@ -79,9 +80,13 @@ export function CandidateDashboardPage() {
       <section className="bg-white border border-slate-200 rounded-xl p-6 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <img
-            src="/src/assets/images/avatar_candidate_1795942950656.jpg"
+            src={candidateAvatar}
             alt={profile?.displayName || 'Candidate portrait'}
             referrerPolicy="no-referrer"
+            width={1024}
+            height={1024}
+            loading="lazy"
+            decoding="async"
             className="w-12 h-12 rounded-lg object-cover border border-slate-200 shrink-0"
           />
           <div>
@@ -242,7 +247,7 @@ export function CandidateDashboardPage() {
                   <p className="text-xs text-slate-600 mt-0.5">
                     {log.metadataSummary || log.targetEntity}
                   </p>
-                  <p className="text-[11px] text-slate-400 font-mono tabular-nums mt-1">
+                  <p className="text-[11px] text-slate-600 font-mono tabular-nums mt-1">
                     {new Date(log.createdAt).toLocaleString()}
                   </p>
                 </li>

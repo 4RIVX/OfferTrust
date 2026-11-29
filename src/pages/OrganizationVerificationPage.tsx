@@ -26,12 +26,12 @@ export function OrganizationVerificationPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load organizations.');
     }
-  }, [profile?.uid]);
+  }, []);
 
   useEffect(() => {
     setMessage(null);
     void loadOrgs();
-  }, [loadOrgs]);
+  }, [loadOrgs, profile?.uid]);
 
   const handleSubmitOrg = async (e: React.FormEvent) => {
     e.preventDefault();

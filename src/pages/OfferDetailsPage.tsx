@@ -49,11 +49,11 @@ export function OfferDetailsPage() {
     } finally {
       setLoading(false);
     }
-  }, [id, profile?.uid]);
+  }, [id]);
 
   useEffect(() => {
     void loadOffer();
-  }, [loadOffer]);
+  }, [loadOffer, id, profile?.uid]);
 
   const handleDownload = async (documentId: string, fileName: string) => {
     setError(null);

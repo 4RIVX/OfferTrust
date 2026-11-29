@@ -43,12 +43,12 @@ export function BlacklistPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load restricted blacklist records.');
     }
-  }, [profile?.uid]);
+  }, []);
 
   useEffect(() => {
     setMessage(null);
     void loadData();
-  }, [loadData]);
+  }, [loadData, profile?.uid]);
 
   const handleCreateDecision = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -98,10 +98,14 @@ export function OnboardingPage() {
               id="onb-name"
               type="text"
               {...register('displayName')}
+              aria-invalid={Boolean(errors.displayName)}
+              aria-describedby={errors.displayName ? 'onb-name-error' : undefined}
               className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900"
             />
             {errors.displayName && (
-              <p className="text-xs text-red-700 mt-1">{errors.displayName.message}</p>
+              <p id="onb-name-error" className="text-xs text-red-700 mt-1">
+                {errors.displayName.message}
+              </p>
             )}
           </div>
 

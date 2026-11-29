@@ -1,15 +1,20 @@
 import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
+import compression from 'compression';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import multer from 'multer';
 import {
   calculateTextSimilarity,
   isConsentActive,
+  matchesOfferSearch,
   normalizeDocumentText,
+  paginateItems,
   redactOfferForViewer,
+  sortOffersNewestFirst,
   validateCompensationBreakdown,
 } from '../src/shared/domain.ts';
+import type { OfferSearchField } from '../src/shared/domain.ts';
 import {
   appealSchema,
   blacklistDecisionSchema,
@@ -117,8 +122,14 @@ export function createApp(options: CreateAppOptions = {}) {
 
   const app = express();
   const maxUploadBytes = config.maxPdfUploadBytes;
+  type AnalyticsInputs = Awaited<ReturnType<OfferTrustRepository['getAnalyticsInputs']>>;
+  const analyticsCache = new WeakMap<
+    OfferTrustRepository,
+    { expiresAt: number; value: Promise<AnalyticsInputs> }
+  >();
 
   app.set('trust proxy', 1);
+  app.use(compression());
 
   app.use(
     helmet({
@@ -232,6 +243,35 @@ export function createApp(options: CreateAppOptions = {}) {
       return demoRepo;
     }
     return productionRepo;
+  }
+
+  function parsePagination(
+    query: Request['query'],
+    defaultLimit: number,
+    maximumLimit: number,
+  ) {
+    const rawPage = Number(query.page);
+    const rawLimit = Number(query.limit);
+    const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
+    const limit =
+      Number.isFinite(rawLimit) && rawLimit >= 1
+        ? Math.min(maximumLimit, Math.floor(rawLimit))
+        : defaultLimit;
+    return { page, limit, offset: (page - 1) * limit };
+  }
+
+  async function getCachedAnalyticsInputs(repo: OfferTrustRepository): Promise<AnalyticsInputs> {
+    const cached = analyticsCache.get(repo);
+    if (cached && cached.expiresAt > Date.now()) return cached.value;
+
+    const value = repo.getAnalyticsInputs();
+    analyticsCache.set(repo, { expiresAt: Date.now() + 60_000, value });
+    try {
+      return await value;
+    } catch (error) {
+      analyticsCache.delete(repo);
+      throw error;
+    }
   }
 
   function buildAudit(params: {
@@ -1017,13 +1057,14 @@ export function createApp(options: CreateAppOptions = {}) {
       const ctx = req.authContext!;
       const repo = repoFor(ctx);
       const profile = ctx.profile!;
-      const rawPage = Number(req.query.page);
-      const rawLimit = Number(req.query.limit);
-      const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
-      const limit = Number.isFinite(rawLimit) && rawLimit >= 1 ? Math.min(50, Math.floor(rawLimit)) : 20;
+      const { page, limit, offset } = parsePagination(req.query, 20, 50);
       const search = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
       const statusFilter =
         typeof req.query.verificationStatus === 'string' ? req.query.verificationStatus : '';
+      const searchFields: readonly OfferSearchField[] =
+        profile.role === 'PLACEMENT_COORDINATOR'
+          ? ['internalOfferId', 'companyName', 'jobTitle']
+          : ['internalOfferId', 'externalOfferCode', 'companyName', 'jobTitle', 'candidateName'];
 
       const [membership, consents] = await Promise.all([
         profile.role === 'HR' || profile.role === 'COMPANY_ADMIN'
@@ -1041,31 +1082,41 @@ export function createApp(options: CreateAppOptions = {}) {
 
       const verifiedOrgMember = membership.verified;
       let visible: Offer[] = [];
+      let total = 0;
+      const searchFilter = search ? { search, searchFields } : {};
 
       if (profile.role === 'CANDIDATE') {
-        visible = await repo.listOffers({ candidateUid: profile.uid, status: statusFilter || undefined });
+        const filters = {
+          candidateUid: profile.uid,
+          status: statusFilter || undefined,
+          ...searchFilter,
+        };
+        const [offers, count] = await Promise.all([
+          repo.listOffers({ ...filters, limit, offset }),
+          repo.countOffers(filters),
+        ]);
+        visible = offers;
+        total = count;
       } else if (profile.role === 'PLATFORM_ADMIN') {
-        visible = await repo.listOffers({ status: statusFilter || undefined });
+        const filters = { status: statusFilter || undefined, ...searchFilter };
+        const [offers, count] = await Promise.all([
+          repo.listOffers({ ...filters, limit, offset }),
+          repo.countOffers(filters),
+        ]);
+        visible = offers;
+        total = count;
       } else if (profile.role === 'HR' || profile.role === 'COMPANY_ADMIN') {
         if (!verifiedOrgMember) {
           visible = [];
         } else {
-          // Always scope to own organization's offers first
-          const ownOrgOffers = await repo.listOffers({
+          const ownOrgFilter = {
             organizationId: profile.organizationId,
             status: statusFilter || undefined,
-          });
+            ...searchFilter,
+          };
 
           if (search) {
-            // Search within own org offers only
-            visible = ownOrgOffers.filter(
-              (o) =>
-                o.internalOfferId.toLowerCase().includes(search) ||
-                o.externalOfferCode.toLowerCase().includes(search) ||
-                o.candidateName.toLowerCase().includes(search) ||
-                o.companyName.toLowerCase().includes(search) ||
-                o.jobTitle.toLowerCase().includes(search),
-            );
+            visible = await repo.listOffers(ownOrgFilter);
 
             // Include cross-org offers ONLY where active consent exists
             const activeConsentOfferIds = new Set(
@@ -1074,44 +1125,44 @@ export function createApp(options: CreateAppOptions = {}) {
                 .map((c) => c.offerId),
             );
             if (activeConsentOfferIds.size > 0) {
-              const allOffers = await repo.listOffers({ status: statusFilter || undefined });
-              const consentedCrossOrg = allOffers.filter(
-                (o) =>
-                  o.organizationId !== profile.organizationId &&
-                  activeConsentOfferIds.has(o.id) &&
-                  (o.internalOfferId.toLowerCase().includes(search) ||
-                   o.companyName.toLowerCase().includes(search) ||
-                   o.jobTitle.toLowerCase().includes(search)),
+              const consentedOffers = await Promise.all(
+                [...activeConsentOfferIds].map((id) => repo.getOfferById(id)),
               );
-              visible = [...visible, ...consentedCrossOrg];
+              const consentedCrossOrg = consentedOffers.filter(
+                (offer): offer is Offer =>
+                  Boolean(
+                    offer &&
+                      offer.organizationId !== profile.organizationId &&
+                      (!statusFilter || offer.verificationStatus === statusFilter) &&
+                      matchesOfferSearch(offer, search, searchFields),
+                  ),
+              );
+              visible = sortOffersNewestFirst([...visible, ...consentedCrossOrg]);
             }
+            total = visible.length;
+            visible = paginateItems(visible, limit, offset);
           } else {
-            visible = ownOrgOffers;
+            const [offers, count] = await Promise.all([
+              repo.listOffers({ ...ownOrgFilter, limit, offset }),
+              repo.countOffers(ownOrgFilter),
+            ]);
+            visible = offers;
+            total = count;
           }
         }
       } else if (profile.role === 'PLACEMENT_COORDINATOR') {
-        visible =
-          profile.onboardingState === 'VERIFIED'
-            ? await repo.listOffers({ status: statusFilter || undefined })
-            : [];
+        if (profile.onboardingState === 'VERIFIED') {
+          const filters = { status: statusFilter || undefined, ...searchFilter };
+          const [offers, count] = await Promise.all([
+            repo.listOffers({ ...filters, limit, offset }),
+            repo.countOffers(filters),
+          ]);
+          visible = offers;
+          total = count;
+        }
       }
 
-      if (search) {
-        visible = visible.filter(
-          (o) =>
-            o.internalOfferId.toLowerCase().includes(search) ||
-            (profile.role !== 'PLACEMENT_COORDINATOR' &&
-              o.externalOfferCode.toLowerCase().includes(search)) ||
-            o.companyName.toLowerCase().includes(search) ||
-            o.jobTitle.toLowerCase().includes(search) ||
-            (profile.role !== 'PLACEMENT_COORDINATOR' &&
-              o.candidateName.toLowerCase().includes(search)),
-        );
-      }
-
-      const total = visible.length;
       const paged = visible
-        .slice((page - 1) * limit, page * limit)
         .map((o) =>
           redactOfferForViewer(
             o,
@@ -2392,6 +2443,9 @@ export function createApp(options: CreateAppOptions = {}) {
 
       const items: GuidanceItem[] = [];
       let summary = '';
+      const currentTime = Date.now();
+      const stalePendingBefore = currentTime - 7 * 24 * 60 * 60 * 1000;
+      const expiringSoonAt = currentTime + 48 * 60 * 60 * 1000;
 
       if (profile.role === 'CANDIDATE') {
         const [offers, consents] = await Promise.all([
@@ -2404,6 +2458,12 @@ export function createApp(options: CreateAppOptions = {}) {
         const verifiedOffers = offers.filter((o) => o.verificationStatus === 'VERIFIED');
         const flaggedDuplicates = offers.filter((o) => o.duplicateFlag);
         const pendingConsents = consents.filter((c) => c.status === 'PENDING');
+        const stalePendingOffers = pendingOffers.filter(
+          (offer) => Date.parse(offer.createdAt) < stalePendingBefore,
+        );
+        const expiringConsents = consents.filter(
+          (consent) => isConsentActive(consent) && Date.parse(consent.expiresAt) <= expiringSoonAt,
+        );
 
         summary = `You have ${offers.length} offer(s): ${verifiedOffers.length} verified, ${pendingOffers.length} awaiting verification, and ${pendingConsents.length} pending compensation consent request(s).`;
 
@@ -2443,6 +2503,24 @@ export function createApp(options: CreateAppOptions = {}) {
             actionTo: '/dashboard/candidate',
           });
         }
+        if (stalePendingOffers.length > 0) {
+          items.push({
+            title: `${stalePendingOffers.length} offer(s) awaiting verification for over 7 days`,
+            detail: 'These pending offers may need follow-up with the issuing organization.',
+            priority: 'high',
+            actionLabel: 'Review Offers',
+            actionTo: '/dashboard/candidate',
+          });
+        }
+        if (expiringConsents.length > 0) {
+          items.push({
+            title: `${expiringConsents.length} compensation consent(s) expiring soon`,
+            detail: 'Review active compensation access grants that expire within the next 48 hours.',
+            priority: 'medium',
+            actionLabel: 'Manage Consent',
+            actionTo: '/consent',
+          });
+        }
       } else if (profile.role === 'HR') {
         const [membership, consents] = await Promise.all([
           isVerifiedActiveOrgMember(repo, profile),
@@ -2460,6 +2538,12 @@ export function createApp(options: CreateAppOptions = {}) {
         const awaitingVerification = orgOffers.filter(
           (o) => o.verificationStatus === 'PENDING' || o.verificationStatus === 'UNDER_REVIEW',
         );
+        const stalePendingOffers = awaitingVerification.filter(
+          (offer) => Date.parse(offer.createdAt) < stalePendingBefore,
+        );
+        const expiringConsents = activeConsents.filter(
+          (consent) => Date.parse(consent.expiresAt) <= expiringSoonAt,
+        );
 
         if (!membership.verified) {
           summary = 'Your organization membership is pending verification. Cross-company compensation and official issuance are restricted until verified.';
@@ -2475,7 +2559,7 @@ export function createApp(options: CreateAppOptions = {}) {
           if (awaitingVerification.length > 0) {
             items.push({
               title: `${awaitingVerification.length} organization offer(s) awaiting review`,
-              detail: 'Verify or reject offers issued under your organization after checking candidate details and SHA-256 document authenticity.',
+              detail: 'Verify or reject offers issued under your organization after checking candidate details and SHA-256 document integrity.',
               priority: 'high',
               actionLabel: 'Review Offers',
               actionTo: '/dashboard/hr',
@@ -2488,6 +2572,24 @@ export function createApp(options: CreateAppOptions = {}) {
             actionLabel: 'Manage Consent',
             actionTo: '/consent',
           });
+          if (stalePendingOffers.length > 0) {
+            items.push({
+              title: `${stalePendingOffers.length} offer(s) awaiting review for over 7 days`,
+              detail: 'Prioritize older pending verification work to prevent avoidable delays.',
+              priority: 'high',
+              actionLabel: 'Review Offers',
+              actionTo: '/dashboard/hr',
+            });
+          }
+          if (expiringConsents.length > 0) {
+            items.push({
+              title: `${expiringConsents.length} consent(s) expiring soon`,
+              detail: 'Compensation access ends automatically when these candidate-approved grants expire.',
+              priority: 'medium',
+              actionLabel: 'Manage Consent',
+              actionTo: '/consent',
+            });
+          }
         }
       } else if (profile.role === 'COMPANY_ADMIN') {
         const membership = await isVerifiedActiveOrgMember(repo, profile);
@@ -2528,7 +2630,7 @@ export function createApp(options: CreateAppOptions = {}) {
           });
         }
       } else if (profile.role === 'PLACEMENT_COORDINATOR') {
-        const inputs = await repo.getAnalyticsInputs();
+        const inputs = await getCachedAnalyticsInputs(repo);
         const overview = computeAnalyticsOverview(inputs);
         summary = `Cohort overview: ${overview.totalVerifiedOffers} verified of ${overview.totalSubmittedOffers} submitted offers across ${overview.verifiedCompanies} verified companies.`;
         items.push({
@@ -2584,6 +2686,9 @@ export function createApp(options: CreateAppOptions = {}) {
         }
       }
 
+      const priorityRank = { high: 0, medium: 1, info: 2 };
+      items.sort((a, b) => priorityRank[a.priority] - priorityRank[b.priority]);
+
       res.json({
         role: profile.role,
         summary,
@@ -2599,7 +2704,7 @@ export function createApp(options: CreateAppOptions = {}) {
   app.get('/api/analytics/overview', authenticate, requireProfile, async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
     try {
       const repo = repoFor(req.authContext!);
-      const inputs = await repo.getAnalyticsInputs();
+      const inputs = await getCachedAnalyticsInputs(repo);
       const overview = computeAnalyticsOverview(inputs);
       res.json({ overview });
     } catch (err) {
@@ -2688,14 +2793,14 @@ export function createApp(options: CreateAppOptions = {}) {
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
         const repo = repoFor(req.authContext!);
-        const rawPage = Number(req.query.page);
-        const rawLimit = Number(req.query.limit);
-        const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
-        const limit = Number.isFinite(rawLimit) && rawLimit >= 1 ? Math.min(100, Math.floor(rawLimit)) : 50;
-        const all = await repo.listAuditLogs({ limit: 500 });
+        const { page, limit, offset } = parsePagination(req.query, 50, 100);
+        const [auditLogs, total] = await Promise.all([
+          repo.listAuditLogs({ limit, offset }),
+          repo.countAuditLogs({}),
+        ]);
         res.json({
-          auditLogs: all.slice((page - 1) * limit, page * limit),
-          total: all.length,
+          auditLogs,
+          total,
           page,
           limit,
         });

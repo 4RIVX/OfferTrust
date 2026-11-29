@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, CheckCircle2, FileCheck2, LockKeyhole, ShieldCheck } from 'lucide-react';
+import heroImage from '../assets/images/hero-trust-architecture.webp';
+import vaultImage from '../assets/images/verification-vault.webp';
 import { useAuth } from '../context/AuthContext';
 import type { UserRole } from '../shared/types';
 
@@ -38,6 +40,12 @@ export function LandingPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-slate-900 focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
       {/* Top Bar Contract: Brand wordmark — 4 concise links — 1 primary CTA */}
       <header className="bg-white border-b border-slate-200 sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between gap-8">
@@ -97,7 +105,7 @@ export function LandingPage() {
         </div>
       </header>
 
-      <main>
+      <main id="main" tabIndex={-1}>
         {/* Hero Split Section */}
         <section className="max-w-7xl mx-auto px-6 pt-12 pb-16 lg:pt-16 lg:pb-20">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
@@ -109,7 +117,7 @@ export function LandingPage() {
                 className="font-bold tracking-tight text-slate-950 mb-5"
                 style={{ fontSize: 'clamp(2.25rem, 4vw, 3.5rem)', lineHeight: 1.08, textWrap: 'balance' }}
               >
-                Recruitment offer verification built on cryptographic proof and explicit consent.
+                Recruitment offer verification built on hash-based integrity checks and explicit consent.
               </h1>
               <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl mb-8">
                 OfferTrust connects candidates, employers, HR teams, and placement offices in one
@@ -147,9 +155,14 @@ export function LandingPage() {
             <div className="lg:col-span-6">
               <div className="h-full min-h-[320px] rounded-xl overflow-hidden border border-slate-200 bg-slate-900 relative">
                 <img
-                  src="/src/assets/images/hero_trust_architecture_1795942950483.jpg"
+                  src={heroImage}
                   alt="Modern enterprise headquarters atrium representing institutional hiring trust"
                   referrerPolicy="no-referrer"
+                  width={1376}
+                  height={768}
+                  loading="eager"
+                  fetchPriority="high"
+                  decoding="async"
                   className="w-full h-full object-cover"
                 />
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/85 via-slate-950/40 to-transparent p-6 text-white">
@@ -203,9 +216,13 @@ export function LandingPage() {
             <div className="lg:col-span-5">
               <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-100 aspect-[4/3]">
                 <img
-                  src="/src/assets/images/verification_vault_visual_1795942950483.jpg"
+                  src={vaultImage}
                   alt="Cryptographic document compliance inspection"
                   referrerPolicy="no-referrer"
+                  width={1200}
+                  height={896}
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover"
                 />
               </div>

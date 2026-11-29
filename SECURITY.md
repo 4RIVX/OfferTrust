@@ -30,3 +30,16 @@
 
 - `@google/genai` runs strictly server-side (`server/geminiExtractor.ts`) using `GEMINI_API_KEY`.
 - Gemini output is Zod-validated and strictly advisory; offers are never auto-verified and entities are never auto-blacklisted. Blacklisting requires an active `Investigation` and an admin-verified `EvidenceRecord`.
+
+## 6. Firebase Web API Key
+
+- The Firebase Web API key is a public client identifier, not an authorization secret. Configure it with `VITE_FIREBASE_API_KEY` rather than committing it to source control.
+- Restrict the key in Google Cloud Console to the production application’s HTTP referrers and only the Firebase APIs the client needs. Keep Firebase Authentication and Firestore authorization controls enabled; referrer restrictions are defense in depth, not access control.
+
+## 7. Firestore Rules Invariants
+
+- Rules use a default-deny catch-all, deny all client-side writes, and contain no hardcoded administrator emails; privileged access comes from server-provisioned profiles.
+- Sensitive investigation, evidence, and blacklist collections are restricted to verified Platform Administrators. Offer reads require verified ownership, authorized organization membership, an administrator role, or an active, unexpired, unrevoked `offerConsentGrants/{offerId}_{uid}` grant.
+- Every document ID path variable is validated against `^[a-zA-Z0-9_-]+$` with a maximum length of 128 characters.
+- A valid consent grant permits an external HR read only until it is revoked or expires; revocation immediately removes access.
+- Emulator adversarial checks cover role escalation through `/users/{uid}`, offer self-verification, cross-candidate reads, unconsented HR reads, consent revocation/expiry cut-off, blacklist enumeration, audit-log tampering, and reads or writes by users with unverified email.

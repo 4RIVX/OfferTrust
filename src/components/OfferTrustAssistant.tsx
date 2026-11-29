@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Sparkles, X, ArrowRight, ShieldCheck } from 'lucide-react';
 import { apiFetch } from '../lib/api';
@@ -21,13 +21,15 @@ interface GuidanceResponse {
 
 export function OfferTrustAssistant() {
   const { profile } = useAuth();
+  const profileUid = profile?.uid;
+  const profileRole = profile?.role;
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<GuidanceResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!open || !profile) return;
+    if (!open || !profileUid) return;
     let cancelled = false;
     setLoading(true);
     setError(null);
@@ -46,7 +48,7 @@ export function OfferTrustAssistant() {
     return () => {
       cancelled = true;
     };
-  }, [open, profile?.uid, profile?.role]);
+  }, [open, profileUid, profileRole]);
 
   if (!profile) return null;
 
@@ -82,7 +84,7 @@ export function OfferTrustAssistant() {
               type="button"
               onClick={() => setOpen(false)}
               aria-label="Close OfferTrust Assistant"
-              className="p-1 text-slate-400 hover:text-slate-700 rounded"
+              className="p-1 text-slate-600 hover:text-slate-700 rounded"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>

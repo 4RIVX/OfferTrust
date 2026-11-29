@@ -23,13 +23,13 @@ export function FraudReportingPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load fraud reports.');
     }
-  }, [profile?.uid]);
+  }, []);
 
   useEffect(() => {
     setMessage(null);
     setRelatedOfferId(isDemo ? 'offer_demo_3' : '');
     void loadReports();
-  }, [isDemo, loadReports]);
+  }, [isDemo, loadReports, profile?.uid]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

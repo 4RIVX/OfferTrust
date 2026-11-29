@@ -165,6 +165,12 @@ export function AppShell({
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col lg:flex-row">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-slate-900 focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-64 bg-slate-950 text-slate-100 shrink-0 border-r border-slate-800">
         <div className="px-6 py-5 border-b border-slate-800">
@@ -199,7 +205,7 @@ export function AppShell({
             <div>
               <label
                 htmlFor="sidebar-demo-role"
-                className="block text-xs font-medium text-slate-400 mb-1.5"
+                className="block text-xs font-medium text-slate-300 mb-1.5"
               >
                 Switch Demo Account
               </label>
@@ -222,7 +228,7 @@ export function AppShell({
           <div className="flex items-center justify-between gap-2 pt-1">
             <div className="min-w-0">
               <p className="text-sm font-medium text-white truncate">{profile?.displayName}</p>
-              <p className="text-xs text-slate-400 truncate">
+              <p className="text-xs text-slate-300 truncate">
                 {profile?.role.replace(/_/g, ' ')}
               </p>
             </div>
@@ -290,7 +296,7 @@ export function AppShell({
                 <div>
                   <label
                     htmlFor="mobile-demo-role"
-                    className="block text-xs font-medium text-slate-400 mb-1.5"
+                    className="block text-xs font-medium text-slate-300 mb-1.5"
                   >
                     Switch Demo Account
                   </label>
@@ -344,7 +350,7 @@ export function AppShell({
               {breadcrumb && (
                 <p className="text-xs text-slate-500 truncate">{breadcrumb}</p>
               )}
-              <h1 className="text-lg sm:text-xl font-semibold text-slate-900 truncate">
+              <h1 tabIndex={-1} className="text-lg sm:text-xl font-semibold text-slate-900 truncate">
                 {title}
               </h1>
             </div>
@@ -361,7 +367,7 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-8 max-w-7xl w-full mx-auto">
+        <main id="main" tabIndex={-1} className="flex-1 p-4 sm:p-8 max-w-7xl w-full mx-auto">
           {switchError && (
             <div
               role="alert"

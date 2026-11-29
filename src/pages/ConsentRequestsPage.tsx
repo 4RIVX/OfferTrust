@@ -25,12 +25,12 @@ export function ConsentRequestsPage() {
     } finally {
       setLoading(false);
     }
-  }, [profile?.uid]);
+  }, []);
 
   useEffect(() => {
     setMessage(null);
     void loadConsent();
-  }, [loadConsent]);
+  }, [loadConsent, profile?.uid]);
 
   const handleAction = async (id: string, action: 'approve' | 'reject' | 'revoke') => {
     setMessage(null);

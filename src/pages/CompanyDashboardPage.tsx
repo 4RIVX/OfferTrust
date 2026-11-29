@@ -52,12 +52,12 @@ export function CompanyDashboardPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load company workspace.');
     }
-  }, [profile?.uid]);
+  }, []);
 
   useEffect(() => {
     setMessage(null);
     void loadData();
-  }, [loadData]);
+  }, [loadData, profile?.uid]);
 
   const myOrg = orgs.find((o) => o.id === profile?.organizationId) || orgs[0];
   const isOrgVerified = Boolean(myOrg && myOrg.verificationStatus === 'VERIFIED');

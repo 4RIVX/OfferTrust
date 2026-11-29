@@ -204,6 +204,8 @@ export function UploadOfferPage() {
               id="offer-pdf-input"
               type="file"
               accept="application/pdf,.pdf"
+              aria-invalid={Boolean(uploadError)}
+              aria-describedby={uploadError ? 'offer-upload-error' : undefined}
               className="sr-only"
               onChange={(e) => {
                 const file = e.target.files?.[0];
@@ -228,7 +230,7 @@ export function UploadOfferPage() {
           </label>
 
           {uploadError && (
-            <div role="alert" className="mt-4 p-3 text-sm text-red-800 bg-red-50 border border-red-200 rounded-lg">
+            <div id="offer-upload-error" role="alert" className="mt-4 p-3 text-sm text-red-800 bg-red-50 border border-red-200 rounded-lg">
               {uploadError}
             </div>
           )}
@@ -307,10 +309,12 @@ export function UploadOfferPage() {
                   type="text"
                   placeholder="Acme Cloud Systems"
                   {...register('companyName')}
+                  aria-invalid={Boolean(errors.companyName)}
+                  aria-describedby={errors.companyName ? 'offer-company-error' : undefined}
                   className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
                 />
                 {errors.companyName && (
-                  <p className="text-xs text-red-700 mt-1">{errors.companyName.message}</p>
+                  <p id="offer-company-error" className="text-xs text-red-700 mt-1">{errors.companyName.message}</p>
                 )}
               </div>
 
@@ -323,10 +327,12 @@ export function UploadOfferPage() {
                   type="text"
                   placeholder="OFR-2026-ACME-1200"
                   {...register('externalOfferCode')}
+                  aria-invalid={Boolean(errors.externalOfferCode)}
+                  aria-describedby={errors.externalOfferCode ? 'offer-code-error' : undefined}
                   className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg font-mono"
                 />
                 {errors.externalOfferCode && (
-                  <p className="text-xs text-red-700 mt-1">{errors.externalOfferCode.message}</p>
+                  <p id="offer-code-error" className="text-xs text-red-700 mt-1">{errors.externalOfferCode.message}</p>
                 )}
               </div>
 
@@ -339,10 +345,12 @@ export function UploadOfferPage() {
                   type="text"
                   placeholder="Senior Backend Engineer"
                   {...register('jobTitle')}
+                  aria-invalid={Boolean(errors.jobTitle)}
+                  aria-describedby={errors.jobTitle ? 'offer-title-error' : undefined}
                   className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
                 />
                 {errors.jobTitle && (
-                  <p className="text-xs text-red-700 mt-1">{errors.jobTitle.message}</p>
+                  <p id="offer-title-error" className="text-xs text-red-700 mt-1">{errors.jobTitle.message}</p>
                 )}
               </div>
 
@@ -355,10 +363,12 @@ export function UploadOfferPage() {
                   type="text"
                   placeholder="San Francisco, CA"
                   {...register('jobLocation')}
+                  aria-invalid={Boolean(errors.jobLocation)}
+                  aria-describedby={errors.jobLocation ? 'offer-location-error' : undefined}
                   className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
                 />
                 {errors.jobLocation && (
-                  <p className="text-xs text-red-700 mt-1">{errors.jobLocation.message}</p>
+                  <p id="offer-location-error" className="text-xs text-red-700 mt-1">{errors.jobLocation.message}</p>
                 )}
               </div>
             </div>
@@ -372,8 +382,11 @@ export function UploadOfferPage() {
                   id="offer-ctc"
                   type="number"
                   {...register('annualCtc')}
+                  aria-invalid={Boolean(errors.annualCtc)}
+                  aria-describedby={errors.annualCtc ? 'offer-ctc-error' : undefined}
                   className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg font-mono tabular-nums"
                 />
+                {errors.annualCtc && <p id="offer-ctc-error" className="text-xs text-red-700 mt-1">{errors.annualCtc.message}</p>}
               </div>
               <div>
                 <label htmlFor="offer-fixed" className="block text-sm font-medium text-slate-800 mb-1">
@@ -383,8 +396,11 @@ export function UploadOfferPage() {
                   id="offer-fixed"
                   type="number"
                   {...register('fixedCompensation')}
+                  aria-invalid={Boolean(errors.fixedCompensation)}
+                  aria-describedby={errors.fixedCompensation ? 'offer-fixed-error' : undefined}
                   className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg font-mono tabular-nums"
                 />
+                {errors.fixedCompensation && <p id="offer-fixed-error" className="text-xs text-red-700 mt-1">{errors.fixedCompensation.message}</p>}
               </div>
               <div>
                 <label htmlFor="offer-var" className="block text-sm font-medium text-slate-800 mb-1">
@@ -394,8 +410,11 @@ export function UploadOfferPage() {
                   id="offer-var"
                   type="number"
                   {...register('variableCompensation')}
+                  aria-invalid={Boolean(errors.variableCompensation)}
+                  aria-describedby={errors.variableCompensation ? 'offer-var-error' : undefined}
                   className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg font-mono tabular-nums"
                 />
+                {errors.variableCompensation && <p id="offer-var-error" className="text-xs text-red-700 mt-1">{errors.variableCompensation.message}</p>}
               </div>
               <div>
                 <label htmlFor="offer-level" className="block text-sm font-medium text-slate-800 mb-1">
@@ -434,8 +453,11 @@ export function UploadOfferPage() {
                   id="offer-joining"
                   type="date"
                   {...register('joiningDate')}
+                  aria-invalid={Boolean(errors.joiningDate)}
+                  aria-describedby={errors.joiningDate ? 'offer-joining-error' : undefined}
                   className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
                 />
+                {errors.joiningDate && <p id="offer-joining-error" className="text-xs text-red-700 mt-1">{errors.joiningDate.message}</p>}
               </div>
               <div>
                 <label htmlFor="offer-expiry" className="block text-sm font-medium text-slate-800 mb-1">
@@ -445,8 +467,11 @@ export function UploadOfferPage() {
                   id="offer-expiry"
                   type="date"
                   {...register('expiryDate')}
+                  aria-invalid={Boolean(errors.expiryDate)}
+                  aria-describedby={errors.expiryDate ? 'offer-expiry-error' : undefined}
                   className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
                 />
+                {errors.expiryDate && <p id="offer-expiry-error" className="text-xs text-red-700 mt-1">{errors.expiryDate.message}</p>}
               </div>
             </div>
 

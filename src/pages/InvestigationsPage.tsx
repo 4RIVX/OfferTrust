@@ -37,12 +37,12 @@ export function InvestigationsPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load investigations.');
     }
-  }, [profile?.uid]);
+  }, []);
 
   useEffect(() => {
     setMessage(null);
     void loadAll();
-  }, [loadAll]);
+  }, [loadAll, profile?.uid]);
 
   const activeInv = investigations.find((i) => i.id === selectedInvId) || investigations[0];
   const activeReport = activeInv

@@ -85,7 +85,6 @@ describe('Candidate Privacy - Cross-Company HR Search', () => {
   let baseUrl = '';
   let server: ReturnType<ReturnType<typeof createApp>['app']['listen']>;
   let candidateToken = '';
-  let hrAcmeToken = '';
   let hrVertexToken = '';
 
   beforeAll(async () => {
@@ -111,7 +110,6 @@ describe('Candidate Privacy - Cross-Company HR Search', () => {
     };
 
     candidateToken = await login('demo_candidate_1');
-    hrAcmeToken = await login('demo_hr_1');
     hrVertexToken = await login('demo_hr_2');
   });
 
@@ -445,10 +443,16 @@ describe('OfferTrust Assistant - Role-Aware Contextual Guidance', () => {
       headers: { Authorization: `Bearer ${candidateToken}` },
     });
     expect(candRes.status).toBe(200);
-    const candJson = (await candRes.json()) as { role: string; summary: string; advisoryNotice: string; items: unknown[] };
+    const candJson = (await candRes.json()) as {
+      role: string;
+      summary: string;
+      advisoryNotice: string;
+      items: Array<{ priority: 'high' | 'medium' | 'info' }>;
+    };
     expect(candJson.role).toBe('CANDIDATE');
     expect(candJson.advisoryNotice).toContain('Advisory guidance only');
     expect(candJson.items.length).toBeGreaterThan(0);
+    expect(candJson.items[0].priority).toBe('high');
 
     const hrRes = await fetch(`${baseUrl}/api/assistant/guidance`, {
       headers: { Authorization: `Bearer ${hrVertexToken}` },

@@ -22,11 +22,11 @@ export function NotificationsPage() {
     } finally {
       setLoading(false);
     }
-  }, [profile?.uid]);
+  }, []);
 
   useEffect(() => {
     void loadNotifications();
-  }, [loadNotifications]);
+  }, [loadNotifications, profile?.uid]);
 
   const markRead = async (id: string) => {
     setError(null);
@@ -73,7 +73,7 @@ export function NotificationsPage() {
                 <div>
                   <p className="text-sm font-semibold text-slate-950">{n.title}</p>
                   <p className="text-sm text-slate-600 mt-1">{n.message}</p>
-                  <p className="text-xs text-slate-400 font-mono tabular-nums mt-1.5">
+                  <p className="text-xs text-slate-600 font-mono tabular-nums mt-1.5">
                     {new Date(n.createdAt).toLocaleString()}
                   </p>
                 </div>

@@ -18,6 +18,19 @@ import type {
   VerificationEvent,
   VerificationRequest,
 } from '../../src/shared/types.ts';
+import type { OfferSearchField } from '../../src/shared/domain.ts';
+
+export interface OfferListFilter {
+  candidateUid?: string;
+  organizationId?: string;
+  status?: string;
+  search?: string;
+  searchFields?: readonly OfferSearchField[];
+  limit?: number;
+  offset?: number;
+}
+
+export type OfferCountFilter = Omit<OfferListFilter, 'limit' | 'offset'>;
 
 export interface OfferConsentGrant {
   id: string; // `${offerId}_${requestingHrUid}`
@@ -172,11 +185,8 @@ export interface OfferTrustRepository {
     verificationRequest: VerificationRequest;
   }>;
   getOfferById(offerId: string): Promise<Offer | null>;
-  listOffers(filter?: {
-    candidateUid?: string;
-    organizationId?: string;
-    status?: string;
-  }): Promise<Offer[]>;
+  listOffers(filter?: OfferListFilter): Promise<Offer[]>;
+  countOffers(filter?: OfferCountFilter): Promise<number>;
   updateOfferLifecycleStatus(params: {
     offerId: string;
     nextStatus: OfferStatus;
@@ -270,7 +280,9 @@ export interface OfferTrustRepository {
     actorUid?: string;
     targetEntity?: string;
     limit?: number;
+    offset?: number;
   }): Promise<AuditLog[]>;
+  countAuditLogs(options: { actorUid?: string; targetEntity?: string }): Promise<number>;
 
   // Analytics & Admin Overview
   getAnalyticsInputs(): Promise<{

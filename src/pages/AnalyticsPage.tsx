@@ -38,11 +38,11 @@ export function AnalyticsPage() {
     } finally {
       setLoading(false);
     }
-  }, [companyFilter, roleFilter, locationFilter, levelFilter, profile?.uid]);
+  }, [companyFilter, roleFilter, locationFilter, levelFilter]);
 
   useEffect(() => {
     void loadAnalytics();
-  }, [loadAnalytics]);
+  }, [loadAnalytics, profile?.uid]);
 
   const maxBucket = Math.max(1, ...(comp?.distributionBuckets.map((b) => b.count) || [1]));
 

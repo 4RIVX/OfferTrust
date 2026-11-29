@@ -1,4 +1,7 @@
 import {
+  matchesOfferSearch,
+  paginateItems,
+  sortOffersNewestFirst,
   validateOfferStatusTransition,
   validateVerificationTransition,
 } from '../../src/shared/domain.ts';
@@ -24,6 +27,7 @@ import type {
 } from '../../src/shared/types.ts';
 import { sanitizeText } from '../security.ts';
 import type { PrivateDocumentStorageAdapter } from '../storage.ts';
+import type { OfferCountFilter, OfferListFilter } from './types.ts';
 import { createDemoSeedData } from './demoSeed.ts';
 import {
   type DatabaseHealthReport,
@@ -612,11 +616,7 @@ export class InMemoryRepository implements OfferTrustRepository {
     return found ? structuredClone(found) : null;
   }
 
-  async listOffers(filter?: {
-    candidateUid?: string;
-    organizationId?: string;
-    status?: string;
-  }): Promise<Offer[]> {
+  async listOffers(filter?: OfferListFilter): Promise<Offer[]> {
     let items = this.state.offers;
     if (filter?.candidateUid) {
       items = items.filter((o) => o.candidateUid === filter.candidateUid);
@@ -627,9 +627,21 @@ export class InMemoryRepository implements OfferTrustRepository {
     if (filter?.status) {
       items = items.filter((o) => o.verificationStatus === filter.status);
     }
+    if (filter?.search) {
+      items = items.filter((offer) =>
+        matchesOfferSearch(offer, filter.search!, filter.searchFields),
+      );
+    }
+    const sorted = sortOffersNewestFirst(items);
     return structuredClone(
-      [...items].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+      filter?.limit === undefined
+        ? sorted
+        : paginateItems(sorted, filter.limit, filter.offset ?? 0),
     );
+  }
+
+  async countOffers(filter?: OfferCountFilter): Promise<number> {
+    return (await this.listOffers(filter)).length;
   }
 
   async updateOfferLifecycleStatus(params: {
@@ -1218,6 +1230,7 @@ export class InMemoryRepository implements OfferTrustRepository {
     actorUid?: string;
     targetEntity?: string;
     limit?: number;
+    offset?: number;
   }): Promise<AuditLog[]> {
     let logs = this.state.auditLogs;
     if (options.actorUid) {
@@ -1227,7 +1240,19 @@ export class InMemoryRepository implements OfferTrustRepository {
       logs = logs.filter((a) => a.targetEntity === options.targetEntity);
     }
     const max = options.limit ?? 100;
-    return structuredClone(logs.slice(0, max));
+    const offset = options.offset ?? 0;
+    return structuredClone(logs.slice(offset, offset + max));
+  }
+
+  async countAuditLogs(options: { actorUid?: string; targetEntity?: string }): Promise<number> {
+    let logs = this.state.auditLogs;
+    if (options.actorUid) {
+      logs = logs.filter((a) => a.actorUid === options.actorUid);
+    }
+    if (options.targetEntity) {
+      logs = logs.filter((a) => a.targetEntity === options.targetEntity);
+    }
+    return logs.length;
   }
 
   async getAnalyticsInputs() {

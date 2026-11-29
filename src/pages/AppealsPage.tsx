@@ -22,13 +22,13 @@ export function AppealsPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load appeals.');
     }
-  }, [profile?.uid]);
+  }, []);
 
   useEffect(() => {
     setMessage(null);
     setTargetRecordId(isDemo ? 'bl_demo_1' : '');
     void loadAppeals();
-  }, [isDemo, loadAppeals]);
+  }, [isDemo, loadAppeals, profile?.uid]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,7 +51,7 @@ export function AppealsPage() {
     setError(null);
     setMessage(null);
     try {
-      const res = await apiFetch<{ appeal: Appeal }>(`/api/blacklist/appeals/${id}`, {
+      await apiFetch<{ appeal: Appeal }>(`/api/blacklist/appeals/${id}`, {
         method: 'PATCH',
         body: JSON.stringify({
           status,

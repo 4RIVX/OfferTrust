@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LockKeyhole, Search, ShieldCheck } from 'lucide-react';
+import hrAvatar from '../assets/images/avatar-hr.webp';
 import { AppShell } from '../components/AppShell';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
@@ -29,14 +30,14 @@ export function HrDashboardPage() {
         setLoading(false);
       }
     },
-    [profile?.uid],
+    [],
   );
 
   useEffect(() => {
     setQuery('');
     setMessage(null);
     void fetchOffers('');
-  }, [fetchOffers]);
+  }, [fetchOffers, profile?.uid]);
 
   const handleRequestConsent = async (offerId: string) => {
     setMessage(null);
@@ -64,9 +65,13 @@ export function HrDashboardPage() {
           <div className="flex items-center gap-4">
             {profile?.uid === 'demo_hr_1' ? (
               <img
-                src="/src/assets/images/avatar_hr_director_1795942950483.jpg"
+                src={hrAvatar}
                 alt={profile.displayName}
                 referrerPolicy="no-referrer"
+                width={1024}
+                height={1024}
+                loading="lazy"
+                decoding="async"
                 className="w-12 h-12 rounded-lg object-cover border border-slate-200"
               />
             ) : (
@@ -105,7 +110,7 @@ export function HrDashboardPage() {
               Search candidate name, offer ID, or company
             </label>
             <div className="relative flex-1 md:w-72">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+              <Search className="w-4 h-4 text-slate-600 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
               <input
                 id="hr-search-input"
                 type="text"

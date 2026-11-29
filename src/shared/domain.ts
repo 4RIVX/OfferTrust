@@ -15,6 +15,39 @@ export interface CompensationValidationResult {
   fixedRatioPercent: number;
 }
 
+export type OfferSearchField =
+  | 'internalOfferId'
+  | 'externalOfferCode'
+  | 'companyName'
+  | 'jobTitle'
+  | 'candidateName';
+
+export function matchesOfferSearch(
+  offer: Pick<Offer, OfferSearchField>,
+  search: string,
+  fields: readonly OfferSearchField[] = [
+    'internalOfferId',
+    'externalOfferCode',
+    'companyName',
+    'jobTitle',
+    'candidateName',
+  ],
+): boolean {
+  const normalizedSearch = search.trim().toLowerCase();
+  return (
+    !normalizedSearch ||
+    fields.some((field) => offer[field].toLowerCase().includes(normalizedSearch))
+  );
+}
+
+export function sortOffersNewestFirst(offers: readonly Offer[]): Offer[] {
+  return [...offers].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export function paginateItems<T>(items: readonly T[], limit: number, offset: number): T[] {
+  return items.slice(offset, offset + limit);
+}
+
 export function validateCompensationBreakdown(
   annualCtc: number,
   fixedCompensation: number,

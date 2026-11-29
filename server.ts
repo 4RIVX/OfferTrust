@@ -24,7 +24,17 @@ async function startServer() {
     if (!fs.existsSync(indexPath)) {
       throw new Error('Production frontend build missing (dist/index.html). Run npm run build.');
     }
-    app.use(express.static(distDir, { index: false }));
+    const assetsDir = `${path.resolve(distDir, 'assets')}${path.sep}`;
+    app.use(
+      express.static(distDir, {
+        index: false,
+        setHeaders: (res, filePath) => {
+          if (filePath.startsWith(assetsDir)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          }
+        },
+      }),
+    );
     app.get('*', (req, res, next) => {
       if (req.path.startsWith('/api/')) return next();
       res.sendFile(indexPath);

@@ -80,6 +80,68 @@ describe('OfferTrust API Integration & Security Tests (Demo Sandbox & RBAC)', ()
     expect(unauthOffers.status).toBe(401);
   });
 
+  it('paginates candidate offers after applying candidate and status filters', async () => {
+    const requestPage = (page: number, query = '') =>
+      fetch(`${baseUrl}/api/offers?page=${page}&limit=1${query}`, {
+        headers: { Authorization: `Bearer ${candidateToken}` },
+      });
+    const [pageOneResponse, pageTwoResponse] = await Promise.all([
+      requestPage(1),
+      requestPage(2),
+    ]);
+    const pageOne = (await pageOneResponse.json()) as {
+      offers: Array<{ id: string }>;
+      total: number;
+    };
+    const pageTwo = (await pageTwoResponse.json()) as {
+      offers: Array<{ id: string }>;
+      total: number;
+    };
+
+    expect(pageOneResponse.status).toBe(200);
+    expect(pageTwoResponse.status).toBe(200);
+    expect(pageOne.total).toBe(3);
+    expect(pageTwo.total).toBe(3);
+    expect(pageOne.offers).toHaveLength(1);
+    expect(pageTwo.offers).toHaveLength(1);
+    expect(pageOne.offers[0].id).not.toBe(pageTwo.offers[0].id);
+
+    const pendingResponse = await requestPage(1, '&verificationStatus=PENDING');
+    const pendingPage = (await pendingResponse.json()) as {
+      offers: Array<{ verificationStatus: string }>;
+      total: number;
+    };
+    expect(pendingPage.total).toBe(1);
+    expect(pendingPage.offers.every((offer) => offer.verificationStatus === 'PENDING')).toBe(true);
+  });
+
+  it('paginates administrator audit logs and returns the total count', async () => {
+    const requestPage = (page: number) =>
+      fetch(`${baseUrl}/api/admin/audit-logs?page=${page}&limit=1`, {
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+    const [pageOneResponse, pageTwoResponse] = await Promise.all([
+      requestPage(1),
+      requestPage(2),
+    ]);
+    const pageOne = (await pageOneResponse.json()) as {
+      auditLogs: Array<{ id: string }>;
+      total: number;
+    };
+    const pageTwo = (await pageTwoResponse.json()) as {
+      auditLogs: Array<{ id: string }>;
+      total: number;
+    };
+
+    expect(pageOneResponse.status).toBe(200);
+    expect(pageTwoResponse.status).toBe(200);
+    expect(pageOne.total).toBeGreaterThan(1);
+    expect(pageTwo.total).toBe(pageOne.total);
+    expect(pageOne.auditLogs).toHaveLength(1);
+    expect(pageTwo.auditLogs).toHaveLength(1);
+    expect(pageOne.auditLogs[0].id).not.toBe(pageTwo.auditLogs[0].id);
+  });
+
   it('blocks privilege escalation and unauthorized role access across endpoints', async () => {
     const adminOverview = await fetch(`${baseUrl}/api/admin/overview`, {
       headers: { Authorization: `Bearer ${candidateToken}` },
@@ -223,6 +285,15 @@ describe('OfferTrust API Integration & Security Tests (Demo Sandbox & RBAC)', ()
     expect(beforeJson.offer.compensationRedacted).toBe(true);
     expect(beforeJson.offer.annualCtc).toBeNull();
 
+    const searchBeforeConsent = await fetch(
+      `${baseUrl}/api/offers?q=OFR-2026-ACME-9041`,
+      { headers: { Authorization: `Bearer ${hrVertexToken}` } },
+    );
+    const searchBeforeJson = (await searchBeforeConsent.json()) as {
+      offers: Array<{ id: string }>;
+    };
+    expect(searchBeforeJson.offers.some((offer) => offer.id === 'offer_demo_1')).toBe(false);
+
     const approveRes = await fetch(`${baseUrl}/api/consent/consent_demo_1/approve`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${candidateToken}` },
@@ -238,6 +309,17 @@ describe('OfferTrust API Integration & Security Tests (Demo Sandbox & RBAC)', ()
     expect(duringJson.offer.compensationRedacted).toBe(false);
     expect(duringJson.offer.annualCtc).toBe(185000);
 
+    const searchDuringConsent = await fetch(
+      `${baseUrl}/api/offers?q=OFR-2026-ACME-9041`,
+      { headers: { Authorization: `Bearer ${hrVertexToken}` } },
+    );
+    const searchDuringJson = (await searchDuringConsent.json()) as {
+      offers: Array<{ id: string; annualCtc: number | null }>;
+    };
+    expect(searchDuringJson.offers.find((offer) => offer.id === 'offer_demo_1')?.annualCtc).toBe(
+      185000,
+    );
+
     const revokeRes = await fetch(`${baseUrl}/api/consent/consent_demo_1/revoke`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${candidateToken}` },
@@ -252,6 +334,15 @@ describe('OfferTrust API Integration & Security Tests (Demo Sandbox & RBAC)', ()
     };
     expect(afterJson.offer.compensationRedacted).toBe(true);
     expect(afterJson.offer.annualCtc).toBeNull();
+
+    const searchAfterRevocation = await fetch(
+      `${baseUrl}/api/offers?q=OFR-2026-ACME-9041`,
+      { headers: { Authorization: `Bearer ${hrVertexToken}` } },
+    );
+    const searchAfterJson = (await searchAfterRevocation.json()) as {
+      offers: Array<{ id: string }>;
+    };
+    expect(searchAfterJson.offers.some((offer) => offer.id === 'offer_demo_1')).toBe(false);
   });
 
   it('enforces fraud report -> investigation -> verified evidence -> blacklist -> appeal lifecycle & audit logs', async () => {

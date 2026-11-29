@@ -10,7 +10,7 @@
 
 - **Chosen Vertical**: **Recruitment and Hiring Technology (HRTech / Trust & Verification)**
 - **Target Personas**:
-  - **Candidates**: Job seekers who receive recruitment offer letters, want cryptographic verification of authenticity, and need strict control over who can view their compensation details.
+  - **Candidates**: Job seekers who receive recruitment offer letters, need hash-based integrity checks and duplicate detection, and want strict control over who can view their compensation details.
   - **HR Professionals**: Verified recruiters and talent acquisition specialists who issue official offers, verify candidate-submitted letters for their organization, and request time-limited consent to view competing compensation.
   - **Company Administrators**: Organization owners who complete corporate domain/registration verification and manage authorized HR staff permissions (`canVerifyOffers`, `canIssueOffers`).
   - **Placement Coordinators**: University or institutional placement officers who monitor anonymized cohort verification progress and compensation trends without accessing individual candidate PII.
@@ -51,6 +51,29 @@ OfferTrust enforces **zero-trust, role-aware, and consent-gated** business logic
     - **Placement Coordinator**: Anonymized cohort verification summary respecting `n < 3` suppression.
     - **Platform Admin**: Open fraud reports, unverified evidence awaiting review, pending orgs, and appeals.
 
+## Challenge Expectations Mapped to Features
+
+| Challenge expectation | OfferTrust feature |
+| --- | --- |
+| Detect forged or tampered offer letters | PDF signature validation, SHA-256 integrity fingerprints, AI-extracted anomaly warnings, and verified-company review. Hashes provide integrity and duplicate detection, not proof of authenticity. |
+| Identify duplicate or recycled submissions | Transactional SHA-256 duplicate checks plus advisory normalized-text similarity checks. |
+| Protect compensation and personal information | Role- and organization-scoped APIs, default compensation redaction, explicit time-limited consent, and immediate revocation. |
+| Make fraud decisions accountable and appealable | Investigations with independently verified evidence, administrator-only decisions, audit records, and a formal appeals process; AI flags never trigger automatic enforcement. |
+
+### Assistant Role × State → Action
+
+| Role | Workspace state | Suggested next action |
+| --- | --- | --- |
+| Candidate | No offers submitted | Upload an offer letter for integrity checks and verification. |
+| Candidate | Consent request pending | Review the request and approve, reject, or leave compensation hidden. |
+| Candidate | Offer verification pending | Track verification progress and respond to organization requests. |
+| HR | Organization or membership unverified | Ask an administrator to complete organization verification before reviewing offers. |
+| HR | Offer awaiting review | Review the offer and record a verification decision. |
+| HR | Active consent available | View only the candidate-approved compensation until consent expires or is revoked. |
+| Company Admin | Offers awaiting verification or team permissions incomplete | Review offers and manage explicit HR permissions. |
+| Placement Coordinator | Verified cohort data available | Review anonymized metrics; cohorts smaller than three remain suppressed. |
+| Platform Admin | Organization, evidence, investigation, or appeal awaits review | Review the corresponding record and act only under the evidence and dual-control rules. |
+
 ---
 
 ## 4. How the Solution Works (End-to-End Workflow)
@@ -65,7 +88,7 @@ OfferTrust enforces **zero-trust, role-aware, and consent-gated** business logic
 
 ## 5. AI Integration & Its Limitations
 
-- **Gemini Document Extraction (`/server/geminiExtractor.ts`)**: Uses `gemini-4-hydrogen` on the backend to extract structured offer fields (company, role, CTC breakdown, dates) and flag potential anomalies.
+- **Gemini Document Extraction (`/server/geminiExtractor.ts`)**: Uses the configurable `GEMINI_MODEL` (default `gemini-3.5-flash-lite`) on the backend to extract structured offer fields (company, role, CTC breakdown, dates) and flag potential anomalies. [Google lists this stable model ID](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite).
 - **Role-Aware OfferTrust Assistant (`/api/assistant/guidance`, `src/components/OfferTrustAssistant.tsx`)**: Provides context-aware next-step guidance tailored to each role's permitted state.
 - **Strict Non-Authoritative Guardrails**:
   - AI output is **advisory only** (validated with Zod).
@@ -81,7 +104,7 @@ OfferTrust enforces **zero-trust, role-aware, and consent-gated** business logic
   - Direct client writes to Firestore are denied by `firestore.rules`; all authoritative mutations occur server-side via `firebase-admin/firestore` transactions.
   - Demo sandbox data (`isDemo: true`) is strictly isolated in `InMemoryRepository` and can be disabled in production via `ENABLE_DEMO_MODE=false`.
 - **Technical Assumptions & Limitations**:
-  - Node.js `>=20.19.0 || >=22.12.0` is required for Vite 8.
+  - Node.js `>=24.12.0` is required by the current Firebase SDK dependency tree.
   - Exact duplicate detection uses `O(1)` SHA-256 hash lookup + transactional uniqueness; optional normalized-text similarity comparison (`calculateTextSimilarity`) is advisory.
   - Live Cloud Run / GCS / Gemini runtime checks require GCP credentials and IAM permissions (`roles/datastore.user`, `roles/storage.objectAdmin`, `roles/storage.legacyBucketReader`).
 
@@ -102,7 +125,7 @@ OfferTrust enforces **zero-trust, role-aware, and consent-gated** business logic
    npm ci
    ```
 2. **Configure environment**:
-   Copy `.env.example` to `.env` and supply `GEMINI_API_KEY`, `DATABASE_DRIVER`, `STORAGE_DRIVER`, `GCS_BUCKET_NAME`, `SESSION_SIGNING_SECRET`, `BOOTSTRAP_ADMIN_EMAILS`, and `ALLOWED_CORS_ORIGINS`.
+   Copy `.env.example` to `.env` and supply `VITE_FIREBASE_*` client configuration, `GEMINI_API_KEY`, `DATABASE_DRIVER`, `STORAGE_DRIVER`, `GCS_BUCKET_NAME`, `SESSION_SIGNING_SECRET`, `BOOTSTRAP_ADMIN_EMAILS`, and `ALLOWED_CORS_ORIGINS`. `VITE_FIREBASE_API_KEY` is a public client key; restrict its HTTP referrers in Google Cloud Console.
 3. **Run development server**:
    ```bash
    npm run dev
@@ -115,6 +138,7 @@ OfferTrust enforces **zero-trust, role-aware, and consent-gated** business logic
    npm run test:rules
    npm run test:emulator
    ```
+   The default test suite excludes the separately managed Firestore Emulator test. Current line coverage is **43.81%**, with a 20% minimum threshold.
 5. **Build and run production bundle**:
    ```bash
    npm run build
