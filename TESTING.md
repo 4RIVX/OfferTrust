@@ -16,7 +16,7 @@
    - Verifies `firestore.rules` with `@firebase/rules-unit-testing`: unauthenticated/unverified denial, client write denial on all collections, cross-candidate offer read IDOR denial, `offerConsentGrants` read access while active and immediate denial upon revocation, and admin-only `blacklistRecords` reads.
    - Verifies two independent `FirestoreRepository` server instances sharing the emulator persist onboarding/offers reliably and serialize concurrent offer-document transactions cleanly.
 4. **React UI & Accessibility Tests (`/tests/ui-accessibility.test.tsx`)**
-   - Renders `LoginPage`, `UnauthorizedPage`, and `StatusBadge` with `jsdom` + `@testing-library/react`.
+   - Renders `StatusBadge`, `UnauthorizedPage`, `OfferTrustAssistant`, and `UploadOfferPage` with `jsdom` + `@testing-library/react`, verifying semantic landmarks (`main`, headings), ARIA attributes (`aria-expanded`, `aria-label`), keyboard-accessible controls, and the opt-in AI extraction consent checkbox.
 5. **Firestore Security Rules Linter & Structural Audit (`/firestore.rules.test.ts` & `eslint firestore.rules`)**
    - Verifies default-deny, zero hardcoded emails, server-only write lock, and all `firebase-blueprint.json` collection match blocks.
 

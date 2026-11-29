@@ -6,6 +6,7 @@ import { loadServerConfig, validateServerConfig } from '../server/config.ts';
 import { InMemoryRepository } from '../server/repositories/inMemoryRepository.ts';
 import { buildMinimalPdfBuffer } from '../server/samplePdf.ts';
 import { GcsPrivateStorageAdapter, InMemoryPrivateStorageAdapter } from '../server/storage.ts';
+import { redactPiiForAi } from '../server/geminiExtractor.ts';
 
 async function startTestServer(app: ReturnType<typeof createApp>['app']) {
   let server!: ReturnType<typeof app.listen>;
@@ -464,5 +465,58 @@ describe('OfferTrust Assistant - Role-Aware Contextual Guidance', () => {
     const adminJson = (await adminRes.json()) as { role: string; summary: string };
     expect(adminJson.role).toBe('PLATFORM_ADMIN');
     expect(adminJson.summary).toContain('Governance queue');
+  });
+});
+
+// === AI Document Privacy: PII redaction & explicit consent ===
+describe('AI Document Privacy - PII Redaction & Consent Gate', () => {
+  it('redacts emails, phone numbers, and government/bank IDs before Gemini processing', () => {
+    const raw =
+      'Offer for maya.lin@example.com, phone +1-415-555-0199, SSN 123-45-6789, PAN ABCDE1234F, Account 987654321012.';
+    const redacted = redactPiiForAi(raw);
+    expect(redacted).not.toContain('maya.lin@example.com');
+    expect(redacted).not.toContain('415-555-0199');
+    expect(redacted).not.toContain('123-45-6789');
+    expect(redacted).not.toContain('ABCDE1234F');
+    expect(redacted).not.toContain('987654321012');
+    expect(redacted).toContain('[REDACTED_EMAIL]');
+    expect(redacted).toContain('[REDACTED_PHONE]');
+    expect(redacted).toContain('[REDACTED_ID]');
+  });
+
+  it('skips Gemini AI extraction when aiConsent is not explicitly granted', async () => {
+    const storage = new InMemoryPrivateStorageAdapter();
+    const { app } = createApp({
+      repository: new InMemoryRepository({ isDemo: false, storage }),
+      demoRepository: new InMemoryRepository({ isDemo: true, storage }),
+      storage,
+      disableRateLimit: true,
+    });
+    const started = await startTestServer(app);
+    try {
+      const loginRes = await fetch(`${started.baseUrl}/api/auth/demo-session`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ uid: 'demo_candidate_1' }),
+      });
+      const { token } = (await loginRes.json()) as { token: string };
+
+      const pdfBuf = buildMinimalPdfBuffer(['Privacy Corp Offer', 'CTC USD 150000']);
+      const form = new FormData();
+      form.append('file', new Blob([new Uint8Array(pdfBuf)], { type: 'application/pdf' }), 'privacy.pdf');
+      const upRes = await fetch(`${started.baseUrl}/api/documents/upload`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: form,
+      });
+      expect(upRes.status).toBe(201);
+      const json = (await upRes.json()) as {
+        document: { aiStatus: string; aiExtraction: unknown };
+      };
+      expect(json.document.aiStatus).toBe('SKIPPED_NO_CONSENT');
+      expect(json.document.aiExtraction).toBeNull();
+    } finally {
+      await new Promise<void>((resolve) => started.server.close(() => resolve()));
+    }
   });
 });

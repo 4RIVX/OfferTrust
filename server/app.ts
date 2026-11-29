@@ -38,7 +38,7 @@ import type {
 } from '../src/shared/types.ts';
 import { computeAnalyticsOverview, computeCompensationAnalytics } from './analytics.ts';
 import { loadServerConfig, validateServerConfig, type ServerConfig } from './config.ts';
-import { analyzeOfferWithGemini, extractPdfText } from './geminiExtractor.ts';
+import { analyzeOfferWithGemini, extractPdfText, redactPiiForAi } from './geminiExtractor.ts';
 import {
   type AuthenticatedRequest,
   createAuthMiddleware,
@@ -645,7 +645,16 @@ export function createApp(options: CreateAppOptions = {}) {
         const storageKey = `${generateSafeId('offerdoc')}.pdf`;
         await storage.putPrivateObject(storageKey, req.file.buffer);
 
-        const aiResult = await analyzeOfferWithGemini(extractedText);
+        const aiConsentGranted =
+          req.body?.aiConsent === true || req.body?.aiConsent === 'true';
+        const aiResult = aiConsentGranted
+          ? await analyzeOfferWithGemini(redactPiiForAi(extractedText))
+          : {
+              extraction: null,
+              status: 'SKIPPED_NO_CONSENT' as const,
+              errorMessage:
+                'AI analysis skipped: explicit AI-processing consent was not granted.',
+            };
 
         const docId = generateSafeId('doc');
         const now = new Date().toISOString();

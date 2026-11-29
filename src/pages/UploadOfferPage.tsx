@@ -25,7 +25,7 @@ interface UploadDocumentResponse {
     similarityScore: number;
     similarDocumentId: string | null;
     extractedTextPreview: string;
-    aiStatus: 'COMPLETED' | 'UNAVAILABLE' | 'ERROR';
+    aiStatus: 'COMPLETED' | 'UNAVAILABLE' | 'ERROR' | 'SKIPPED_NO_CONSENT';
     aiError: string | null;
     aiExtraction: AIExtractedOfferFields | null;
   };
@@ -79,6 +79,7 @@ export function UploadOfferPage() {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [uploadedDoc, setUploadedDoc] = useState<UploadDocumentResponse['document'] | null>(null);
+  const [aiConsent, setAiConsent] = useState(false);
 
   const {
     register,
@@ -115,6 +116,7 @@ export function UploadOfferPage() {
     try {
       const formData = new FormData();
       formData.append('file', file);
+      formData.append('aiConsent', String(aiConsent));
       const res = await apiFetch<UploadDocumentResponse>('/api/documents/upload', {
         method: 'POST',
         body: formData,
@@ -208,6 +210,21 @@ export function UploadOfferPage() {
                 if (file) void processPdfFile(file);
               }}
             />
+          </label>
+
+          <label className="mt-4 flex items-start gap-2.5 p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 cursor-pointer">
+            <input
+              id="ai-consent-checkbox"
+              type="checkbox"
+              checked={aiConsent}
+              onChange={(e) => setAiConsent(e.target.checked)}
+              className="mt-0.5 rounded border-slate-300 text-slate-900 focus:ring-slate-900"
+            />
+            <span>
+              <strong className="text-slate-900">Optional AI Extraction Consent:</strong> I consent to
+              server-side Gemini advisory analysis of this offer letter. Direct personal identifiers
+              (emails, phone numbers, and government/bank IDs) are redacted before AI processing.
+            </span>
           </label>
 
           {uploadError && (
