@@ -84,7 +84,7 @@ firebase deploy --only firestore:rules,firestore:indexes
    npm run build
    ```
 2. **Deploy to Cloud Run**:
-   `package.json` runs `"start": "node server.js"` using the self-contained bundled backend (`server.js`), Node `>=20.19.0 || >=22.12.0`, and production runtime dependencies (`npm ci --omit=dev` safe).
+   `package.json` requires Node.js `>=24.12.0`. This source deployment uses Cloud Run buildpacks (the project has no Dockerfile), which select Node from `package.json`'s `engines`; `npm start` runs the self-contained backend bundle (`server.js`), and `npm ci --omit=dev` installs its production runtime dependencies.
    ```bash
    gcloud run deploy offertrust \
      --source . \
