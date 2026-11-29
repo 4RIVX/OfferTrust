@@ -112,16 +112,25 @@ describe('extracted API routers', () => {
   });
 
   it('requires authentication on each extracted router', async () => {
-    const protectedPaths = [
-      '/api/consent',
-      '/api/investigations',
-      '/api/blacklist',
-      '/api/blacklist/appeals',
-      '/api/analytics/overview',
-      '/api/assistant/guidance',
+    const protectedRequests = [
+      { path: '/api/consent' },
+      { path: '/api/investigations' },
+      { path: '/api/blacklist' },
+      { path: '/api/blacklist/appeals' },
+      { path: '/api/organizations' },
+      { path: '/api/organizations', method: 'POST' },
+      { path: '/api/organizations/org_helios_robotics/verify', method: 'POST' },
+      { path: '/api/organizations/members' },
+      { path: '/api/organizations/members', method: 'POST' },
+      { path: '/api/organizations/members/member-id', method: 'PATCH' },
+      { path: '/api/notifications' },
+      { path: '/api/notifications/notif_demo_1/read', method: 'PATCH' },
+      { path: '/api/admin/overview' },
+      { path: '/api/analytics/overview' },
+      { path: '/api/assistant/guidance' },
     ];
-    for (const path of protectedPaths) {
-      expect((await request(path)).status, path).toBe(401);
+    for (const { path, method } of protectedRequests) {
+      expect((await request(path, { method })).status, `${method ?? 'GET'} ${path}`).toBe(401);
     }
   });
 
@@ -489,6 +498,249 @@ describe('extracted API routers', () => {
     } finally {
       await new Promise<void>((resolve) => started.server.close(() => resolve()));
     }
+  });
+
+  it('covers organization visibility, verification, membership permissions, and edge cases', async () => {
+    expect(
+      (
+        await request('/api/organizations', {
+          token: candidateToken,
+          method: 'POST',
+          body: {},
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await request('/api/organizations/org_helios_robotics/verify', {
+          token: candidateToken,
+          method: 'POST',
+          body: { decision: 'VERIFIED' },
+        })
+      ).status,
+    ).toBe(403);
+    expect((await request('/api/organizations/members', { token: candidateToken })).status).toBe(
+      403,
+    );
+    expect(
+      (
+        await request('/api/organizations/members', {
+          token: candidateToken,
+          method: 'POST',
+          body: {},
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await request('/api/organizations/members/member-id', {
+          token: candidateToken,
+          method: 'PATCH',
+          body: {},
+        })
+      ).status,
+    ).toBe(403);
+
+    const candidateOrganizations = (await (
+      await request('/api/organizations', { token: candidateToken })
+    ).json()) as { organizations: Array<{ id: string }> };
+    expect(candidateOrganizations.organizations.map(({ id }) => id)).not.toContain(
+      'org_helios_robotics',
+    );
+    const adminOrganizations = (await (
+      await request('/api/organizations', { token: adminToken })
+    ).json()) as { organizations: Array<{ id: string }> };
+    expect(adminOrganizations.organizations.map(({ id }) => id)).toContain('org_helios_robotics');
+
+    const invalidOrganization = await request('/api/organizations', {
+      token: companyAdminToken,
+      method: 'POST',
+      body: { name: 'x' },
+    });
+    expect(invalidOrganization.status).toBe(400);
+    const createdOrganization = await request('/api/organizations', {
+      token: companyAdminToken,
+      method: 'POST',
+      body: {
+        name: 'Coverage Test Company',
+        domain: 'coverage.example.test',
+        registrationNumber: 'COV-2026-01',
+        industry: 'Software',
+        headquarters: 'Seattle, WA',
+        verificationDocSummary: 'Corporate registration documentation submitted for review.',
+      },
+    });
+    expect(createdOrganization.status).toBe(201);
+    expect(
+      ((await createdOrganization.json()) as { organization: { verificationStatus: string } })
+        .organization.verificationStatus,
+    ).toBe('PENDING');
+
+    expect(
+      (
+        await request('/api/organizations/org_helios_robotics/verify', {
+          token: adminToken,
+          method: 'POST',
+          body: { decision: 'INVALID' },
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await request('/api/organizations/missing_org/verify', {
+          token: adminToken,
+          method: 'POST',
+          body: { decision: 'VERIFIED' },
+        })
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await request('/api/organizations/org_helios_robotics/verify', {
+          token: adminToken,
+          method: 'POST',
+          body: { decision: 'VERIFIED' },
+        })
+      ).status,
+    ).toBe(200);
+
+    const companyMembers = (await (
+      await request('/api/organizations/members', { token: companyAdminToken })
+    ).json()) as { members: Array<{ id: string }> };
+    expect(companyMembers.members.map(({ id }) => id)).toContain('org_acme_cloud_demo_hr_1');
+    const allMembers = (await (
+      await request('/api/organizations/members', { token: adminToken })
+    ).json()) as { members: Array<{ id: string }> };
+    expect(allMembers.members.map(({ id }) => id)).toContain('org_vertex_fintech_demo_hr_2');
+    const invalidMember = await request('/api/organizations/members', {
+      token: companyAdminToken,
+      method: 'POST',
+      body: { userEmail: 'not-an-email' },
+    });
+    expect(invalidMember.status).toBe(400);
+
+    const addMember = async (token: string, extra: Record<string, unknown> = {}) =>
+      request('/api/organizations/members', {
+        token,
+        method: 'POST',
+        body: {
+          userEmail: 'new.hr@coverage.example.test',
+          displayName: 'Coverage HR Member',
+          memberRole: 'HR',
+          canVerifyOffers: true,
+          canIssueOffers: false,
+          ...extra,
+        },
+      });
+    expect((await addMember(adminToken)).status).toBe(400);
+    const addedMemberResponse = await addMember(companyAdminToken);
+    expect(addedMemberResponse.status).toBe(201);
+    const addedMember = (await addedMemberResponse.json()) as { member: { id: string } };
+
+    expect(
+      (
+        await request('/api/organizations/members/missing_member', {
+          token: companyAdminToken,
+          method: 'PATCH',
+          body: { canIssueOffers: false },
+        })
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await request('/api/organizations/members/org_vertex_fintech_demo_hr_2', {
+          token: companyAdminToken,
+          method: 'PATCH',
+          body: { canIssueOffers: false },
+        })
+      ).status,
+    ).toBe(403);
+    const updatedMember = await request(`/api/organizations/members/${addedMember.member.id}`, {
+      token: companyAdminToken,
+      method: 'PATCH',
+      body: { canIssueOffers: true, status: 'REVOKED' },
+    });
+    expect(updatedMember.status).toBe(200);
+    expect(((await updatedMember.json()) as { member: { status: string } }).member.status).toBe(
+      'REVOKED',
+    );
+
+    expect(
+      (
+        await request('/api/organizations/members/org_acme_cloud_demo_company_admin_1', {
+          token: adminToken,
+          method: 'PATCH',
+          body: { status: 'PENDING' },
+        })
+      ).status,
+    ).toBe(200);
+    const inactiveMembers = (await (
+      await request('/api/organizations/members', { token: companyAdminToken })
+    ).json()) as { members: Array<{ id: string }> };
+    expect(inactiveMembers.members.map(({ id }) => id)).toEqual([
+      'org_acme_cloud_demo_company_admin_1',
+    ]);
+    expect((await addMember(companyAdminToken, { userEmail: 'pending@example.test' })).status).toBe(
+      403,
+    );
+    expect(
+      (
+        await request('/api/organizations/members/org_acme_cloud_demo_company_admin_1', {
+          token: adminToken,
+          method: 'PATCH',
+          body: { status: 'ACTIVE' },
+        })
+      ).status,
+    ).toBe(200);
+  });
+
+  it('covers notification ownership and administrator overview authorization', async () => {
+    expect(
+      (
+        await request('/api/notifications/notif_demo_1/read', {
+          method: 'PATCH',
+        })
+      ).status,
+    ).toBe(401);
+    const candidateNotifications = (await (
+      await request('/api/notifications', { token: candidateToken })
+    ).json()) as { notifications: Array<{ id: string; read: boolean; recipientUid: string }> };
+    expect(candidateNotifications.notifications.map(({ id }) => id)).toContain('notif_demo_1');
+    expect(candidateNotifications.notifications.length).toBeGreaterThanOrEqual(2);
+    expect(
+      candidateNotifications.notifications.every(
+        ({ recipientUid }) => recipientUid === 'demo_candidate_1',
+      ),
+    ).toBe(true);
+    const hrNotifications = (await (
+      await request('/api/notifications', { token: hrToken })
+    ).json()) as { notifications: Array<{ recipientUid: string }> };
+    expect(hrNotifications.notifications.length).toBeGreaterThan(0);
+    expect(
+      hrNotifications.notifications.every(({ recipientUid }) => recipientUid === 'demo_hr_1'),
+    ).toBe(true);
+
+    const markedRead = await request('/api/notifications/notif_demo_1/read', {
+      token: candidateToken,
+      method: 'PATCH',
+    });
+    expect(markedRead.status).toBe(200);
+    expect(
+      ((await markedRead.json()) as { notification: { read: boolean } }).notification.read,
+    ).toBe(true);
+    expect(
+      (
+        await request('/api/notifications/notif_demo_1/read', {
+          token: hrToken,
+          method: 'PATCH',
+        })
+      ).status,
+    ).toBe(404);
+
+    expect((await request('/api/admin/overview', { token: candidateToken })).status).toBe(403);
+    const overview = await request('/api/admin/overview', { token: adminToken });
+    expect(overview.status).toBe(200);
+    expect(await overview.json()).toHaveProperty('stats.totalUsers');
   });
 
   it('covers production auth onboarding, profile updates, and disabled demo routes', async () => {
