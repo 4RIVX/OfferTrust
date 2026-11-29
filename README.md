@@ -116,7 +116,37 @@ OfferTrust enforces **zero-trust, role-aware, and consent-gated** business logic
 ## 7. Architecture Overview
 
 - **Frontend (`/src`)**: React 19, TypeScript, Vite 8, Tailwind CSS v4, React Router, React Hook Form, Zod, Lucide React.
-- **Backend (`/server.ts`, `/server/*`)**: Express.js REST API, Helmet security headers, strict origin CORS policy, targeted rate limiting, centralized error handling (`503` on DB/Storage unavailability), and RBAC middleware.
+- **Backend (`server.ts`, `server/`)**: Express.js REST API, Helmet security headers, strict origin CORS policy, targeted rate limiting, centralized error handling (`503` on DB/Storage unavailability), and RBAC middleware.
+  ```text
+  server.ts — starts the HTTP server and serves the frontend
+  server/
+  ├── app.ts — configures Express middleware, mounts routers, and registers `/api/health`
+  ├── assistant.ts — builds role-aware guidance from permitted workspace data
+  ├── lib/
+  │   └── routeHelpers.ts — shared route parsing and authorization helpers
+  ├── middleware/
+  │   └── auth.ts — authenticates requests and applies role checks
+  ├── repositories/
+  │   ├── demoSeed.ts — demo repository seed data
+  │   ├── firestoreRepository.ts — production Firestore persistence
+  │   ├── inMemoryRepository.ts — isolated demo and test persistence
+  │   └── types.ts — repository contracts
+  └── routes/
+      ├── admin.ts — administrative overview endpoints
+      ├── analytics.ts — analytics endpoints
+      ├── appeals.ts — blacklist appeal endpoints
+      ├── assistant.ts — assistant guidance endpoint
+      ├── auditLogs.ts — audit log endpoints
+      ├── auth.ts — authentication, session, and profile endpoints
+      ├── blacklist.ts — blacklist decision endpoints
+      ├── consent.ts — consent request and lifecycle endpoints
+      ├── documents.ts — document upload and download endpoints
+      ├── investigations.ts — fraud report, investigation, and evidence endpoints
+      ├── notifications.ts — notification listing and read-state endpoints
+      ├── offers.ts — offer creation, listing, and verification endpoints
+      ├── organizations.ts — organization verification and membership endpoints
+      └── types.ts — shared router dependency contract
+  ```
 - **Database & Storage**: Cloud Firestore (`FirestoreRepository`) with transactions + `GcsPrivateStorageAdapter` for private PDFs and evidence attachments.
 
 ---
