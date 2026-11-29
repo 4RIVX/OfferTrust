@@ -14,6 +14,7 @@ import { createBlacklistRouter } from './routes/blacklist.ts';
 import { createConsentRouter } from './routes/consent.ts';
 import { createDocumentsRouter } from './routes/documents.ts';
 import { createInvestigationsRouter } from './routes/investigations.ts';
+import { createNotificationsRouter } from './routes/notifications.ts';
 import { createOrganizationsRouter } from './routes/organizations.ts';
 import { createOffersRouter } from './routes/offers.ts';
 import type { RouteDependencies } from './routes/types.ts';
@@ -262,42 +263,7 @@ export function createApp(options: CreateAppOptions = {}) {
 
   app.use(createAnalyticsRouter(routeDependencies));
 
-  // Notifications
-  app.get(
-    '/api/notifications',
-    authenticate,
-    requireProfile,
-    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-      try {
-        const ctx = req.authContext!;
-        const repo = repoFor(ctx);
-        const notifications = await repo.listNotifications(ctx.uid);
-        res.json({ notifications });
-      } catch (err) {
-        next(err);
-      }
-    },
-  );
-
-  app.patch(
-    '/api/notifications/:id/read',
-    authenticate,
-    requireProfile,
-    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-      try {
-        const ctx = req.authContext!;
-        const repo = repoFor(ctx);
-        const notif = await repo.markNotificationRead(String(req.params.id || ''), ctx.uid);
-        if (!notif) {
-          res.status(404).json({ error: 'Notification not found.', code: 'NOT_FOUND' });
-          return;
-        }
-        res.json({ notification: notif });
-      } catch (err) {
-        next(err);
-      }
-    },
-  );
+  app.use(createNotificationsRouter(routeDependencies));
 
   // Audit Logs (Admin sees all; ordinary users see only their own)
   app.get(
