@@ -34,4 +34,9 @@ jobs:
           distribution: temurin
           java-version: '21'
       - run: npm ci
-      - run: npm run test:emulator
+      - run: npm run test:coverage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firestore-coverage
+          path: coverage/
+          if-no-files-found: error
