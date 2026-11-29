@@ -31,46 +31,23 @@ import type { ConsentRequestListFilter, OfferCountFilter, OfferListFilter } from
 import { sanitizeText } from '../security.ts';
 import {
   type DatabaseHealthReport,
-  DatabaseUnavailableError,
   type OfferConsentGrant,
   type OfferTrustRepository,
   RepositoryHttpError,
 } from './types.ts';
-
-function stripUndefined<T>(value: T): T {
-  if (Array.isArray(value)) {
-    return value.map((item) => stripUndefined(item)) as unknown as T;
-  }
-  if (value && typeof value === 'object') {
-    const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      if (v !== undefined) {
-        out[k] = stripUndefined(v);
-      }
-    }
-    return out as T;
-  }
-  return value;
-}
-
-function isProductionRecord<T extends { isDemo?: boolean }>(docData: T): T {
-  const { isDemo: _ignored, ...rest } = docData as T & { isDemo?: boolean };
-  return { ...(rest as T), isDemo: false };
-}
-
-function isDemoMarked(docData: unknown): boolean {
-  return Boolean(
-    docData && typeof docData === 'object' && (docData as { isDemo?: unknown }).isDemo === true,
-  );
-}
-
-function mapFirestoreError(err: unknown, context: string): never {
-  if (err instanceof RepositoryHttpError || err instanceof DatabaseUnavailableError) {
-    throw err;
-  }
-  const msg = err instanceof Error ? err.message : String(err);
-  throw new DatabaseUnavailableError(`Firestore operation failed (${context}): ${msg}`);
-}
+import {
+  createFirestoreRepositoryContext,
+  isDemoMarked,
+  isProductionRecord,
+  mapFirestoreError,
+  stripUndefined,
+  type FirestoreRepositoryContext,
+} from './firestore/context.ts';
+import {
+  appendAuditLog as appendAuditLogInFirestore,
+  countAuditLogs as countAuditLogsInFirestore,
+  listAuditLogs as listAuditLogsInFirestore,
+} from './firestore/auditLogs.ts';
 
 export function getOrInitFirebaseAdminApp(projectId: string): App {
   if (getApps().length > 0) {
@@ -83,6 +60,7 @@ export class FirestoreRepository implements OfferTrustRepository {
   readonly driverName = 'firestore' as const;
   readonly isDemoRepository = false;
   private readonly db: Firestore;
+  private readonly context: FirestoreRepositoryContext;
   private readonly projectId: string;
   private readonly databaseId: string;
 
@@ -105,6 +83,7 @@ export class FirestoreRepository implements OfferTrustRepository {
           ? getFirestore(app, options.firestoreDatabaseId)
           : getFirestore(app);
     }
+    this.context = createFirestoreRepositoryContext(this.db);
   }
 
   private col(name: string) {
@@ -1760,12 +1739,7 @@ export class FirestoreRepository implements OfferTrustRepository {
   }
 
   async appendAuditLog(audit: AuditLog): Promise<void> {
-    try {
-      const saved = stripUndefined({ ...audit, isDemo: false });
-      await this.col('auditLogs').doc(saved.id).set(saved);
-    } catch (err) {
-      mapFirestoreError(err, 'appendAuditLog');
-    }
+    return appendAuditLogInFirestore(this.context, audit);
   }
 
   async listAuditLogs(options: {
@@ -1774,43 +1748,11 @@ export class FirestoreRepository implements OfferTrustRepository {
     limit?: number;
     offset?: number;
   }): Promise<AuditLog[]> {
-    try {
-      let query: FirebaseFirestore.Query = this.col('auditLogs');
-      if (options.actorUid) {
-        query = query.where('actorUid', '==', options.actorUid);
-      }
-      if (options.targetEntity) {
-        query = query.where('targetEntity', '==', options.targetEntity);
-      }
-      const snap = await query
-        .orderBy('createdAt', 'desc')
-        .offset(options.offset ?? 0)
-        .limit(options.limit ?? 100)
-        .get();
-
-      return snap.docs
-        .map((d) => d.data() as AuditLog)
-        .filter((a) => !isDemoMarked(a))
-        .map(isProductionRecord);
-    } catch (err) {
-      mapFirestoreError(err, 'listAuditLogs');
-    }
+    return listAuditLogsInFirestore(this.context, options);
   }
 
   async countAuditLogs(options: { actorUid?: string; targetEntity?: string }): Promise<number> {
-    try {
-      let query: FirebaseFirestore.Query = this.col('auditLogs');
-      if (options.actorUid) {
-        query = query.where('actorUid', '==', options.actorUid);
-      }
-      if (options.targetEntity) {
-        query = query.where('targetEntity', '==', options.targetEntity);
-      }
-      const result = await query.count().get();
-      return result.data().count;
-    } catch (err) {
-      mapFirestoreError(err, 'countAuditLogs');
-    }
+    return countAuditLogsInFirestore(this.context, options);
   }
 
   async getAnalyticsInputs() {
