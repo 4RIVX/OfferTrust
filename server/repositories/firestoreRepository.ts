@@ -31,7 +31,6 @@ import type { ConsentRequestListFilter, OfferCountFilter, OfferListFilter } from
 import { sanitizeText } from '../security.ts';
 import {
   type DatabaseHealthReport,
-  type OfferConsentGrant,
   type OfferTrustRepository,
   RepositoryHttpError,
 } from './types.ts';
@@ -53,6 +52,12 @@ import {
   markNotificationRead as markNotificationReadInFirestore,
 } from './firestore/notifications.ts';
 import { getAnalyticsInputs as getAnalyticsInputsFromFirestore } from './firestore/analytics.ts';
+import {
+  createConsentRequest as createConsentRequestInFirestore,
+  getConsentRequestById as getConsentRequestByIdFromFirestore,
+  listConsentRequests as listConsentRequestsFromFirestore,
+  transitionConsentStatus as transitionConsentStatusInFirestore,
+} from './firestore/consents.ts';
 
 export function getOrInitFirebaseAdminApp(projectId: string): App {
   if (getApps().length > 0) {
@@ -1154,77 +1159,11 @@ export class FirestoreRepository implements OfferTrustRepository {
   }
 
   async listConsentRequests(filter?: ConsentRequestListFilter): Promise<ConsentRequest[]> {
-    try {
-      let items: ConsentRequest[];
-
-      const loadByField = async (
-        field: 'candidateUid' | 'organizationId' | 'requestingHrUid' | 'offerId',
-        value: string,
-      ) => {
-        let query: FirebaseFirestore.Query = this.col('consentRequests').where(field, '==', value);
-        if (filter?.limit !== undefined) {
-          query = query.orderBy('createdAt', 'desc').limit(filter.limit);
-        }
-        const snap = await query.get();
-        return snap.docs
-          .map((d) => d.data() as ConsentRequest)
-          .filter((c) => !isDemoMarked(c))
-          .map(isProductionRecord);
-      };
-
-      if (filter?.candidateUid) {
-        items = await loadByField('candidateUid', filter.candidateUid);
-      } else if (filter?.offerId) {
-        items = await loadByField('offerId', filter.offerId);
-      } else if (filter?.organizationId && filter.requestingHrUid && filter.limit !== undefined) {
-        const [organizationRequests, hrRequests] = await Promise.all([
-          loadByField('organizationId', filter.organizationId),
-          loadByField('requestingHrUid', filter.requestingHrUid),
-        ]);
-        items = Array.from(
-          new Map(
-            [...organizationRequests, ...hrRequests].map((request) => [request.id, request]),
-          ).values(),
-        );
-      } else if (filter?.requestingHrUid && filter.limit !== undefined) {
-        items = await loadByField('requestingHrUid', filter.requestingHrUid);
-      } else {
-        let query: FirebaseFirestore.Query = this.col('consentRequests');
-        if (filter?.limit !== undefined) {
-          query = query.orderBy('createdAt', 'desc').limit(filter.limit);
-        }
-        const snap = await query.get();
-        items = snap.docs
-          .map((d) => d.data() as ConsentRequest)
-          .filter((c) => !isDemoMarked(c))
-          .map(isProductionRecord);
-      }
-
-      if (filter?.organizationId && filter?.requestingHrUid) {
-        items = items.filter(
-          (c) =>
-            c.organizationId === filter.organizationId ||
-            c.requestingHrUid === filter.requestingHrUid,
-        );
-      } else if (filter?.requestingHrUid) {
-        items = items.filter((c) => c.requestingHrUid === filter.requestingHrUid);
-      }
-
-      const sorted = items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-      return filter?.limit === undefined ? sorted : sorted.slice(0, filter.limit);
-    } catch (err) {
-      mapFirestoreError(err, 'listConsentRequests');
-    }
+    return listConsentRequestsFromFirestore(this.context, filter);
   }
 
   async getConsentRequestById(consentId: string): Promise<ConsentRequest | null> {
-    try {
-      const snap = await this.col('consentRequests').doc(consentId).get();
-      if (!snap.exists || isDemoMarked(snap.data())) return null;
-      return isProductionRecord(snap.data() as ConsentRequest);
-    } catch (err) {
-      mapFirestoreError(err, 'getConsentRequestById');
-    }
+    return getConsentRequestByIdFromFirestore(this.context, consentId);
   }
 
   async createConsentRequest(params: {
@@ -1232,48 +1171,7 @@ export class FirestoreRepository implements OfferTrustRepository {
     notification: NotificationItem;
     audit: AuditLog;
   }): Promise<ConsentRequest> {
-    try {
-      return await this.db.runTransaction(async (tx) => {
-        const offerSnap = await tx.get(this.col('offers').doc(params.consent.offerId));
-        if (!offerSnap.exists || isDemoMarked(offerSnap.data())) {
-          throw new RepositoryHttpError(404, 'NOT_FOUND', 'Target offer not found.');
-        }
-        const offer = offerSnap.data() as Offer;
-        if (offer.candidateUid === params.consent.requestingHrUid) {
-          throw new RepositoryHttpError(
-            400,
-            'INVALID_TARGET',
-            'Cannot request consent for your own offer.',
-          );
-        }
-
-        const savedConsent: ConsentRequest = { ...params.consent, isDemo: false };
-        tx.set(this.col('consentRequests').doc(savedConsent.id), stripUndefined(savedConsent));
-
-        const grant: OfferConsentGrant = {
-          id: `${savedConsent.offerId}_${savedConsent.requestingHrUid}`,
-          offerId: savedConsent.offerId,
-          candidateUid: savedConsent.candidateUid,
-          requestingHrUid: savedConsent.requestingHrUid,
-          organizationId: savedConsent.organizationId,
-          status: savedConsent.status,
-          expiresAtMs: Date.parse(savedConsent.expiresAt),
-          updatedAt: savedConsent.createdAt,
-        };
-        tx.set(this.col('offerConsentGrants').doc(grant.id), stripUndefined(grant));
-        tx.set(
-          this.col('notifications').doc(params.notification.id),
-          stripUndefined({ ...params.notification, isDemo: false }),
-        );
-        tx.set(
-          this.col('auditLogs').doc(params.audit.id),
-          stripUndefined({ ...params.audit, isDemo: false }),
-        );
-        return savedConsent;
-      });
-    } catch (err) {
-      mapFirestoreError(err, 'createConsentRequest');
-    }
+    return createConsentRequestInFirestore(this.context, params);
   }
 
   async transitionConsentStatus(params: {
@@ -1283,75 +1181,7 @@ export class FirestoreRepository implements OfferTrustRepository {
     notification?: NotificationItem;
     audit: AuditLog;
   }): Promise<ConsentRequest> {
-    try {
-      return await this.db.runTransaction(async (tx) => {
-        const ref = this.col('consentRequests').doc(params.consentId);
-        const snap = await tx.get(ref);
-        if (!snap.exists || isDemoMarked(snap.data())) {
-          throw new RepositoryHttpError(404, 'NOT_FOUND', 'Consent request not found.');
-        }
-        const consent = isProductionRecord(snap.data() as ConsentRequest);
-        if (consent.candidateUid !== params.candidateUid) {
-          throw new RepositoryHttpError(
-            403,
-            'FORBIDDEN',
-            'Only the owning candidate can manage compensation consent.',
-          );
-        }
-
-        const now = new Date().toISOString();
-        const updated: ConsentRequest = { ...consent };
-        if (params.action === 'APPROVED' || params.action === 'REJECTED') {
-          if (consent.status !== 'PENDING') {
-            throw new RepositoryHttpError(
-              400,
-              'INVALID_STATE',
-              `Cannot ${params.action.toLowerCase()} consent from state ${consent.status}.`,
-            );
-          }
-          updated.status = params.action;
-        } else {
-          if (consent.status !== 'APPROVED') {
-            throw new RepositoryHttpError(
-              400,
-              'INVALID_STATE',
-              'Only active approved consent can be revoked.',
-            );
-          }
-          updated.status = 'REVOKED';
-          updated.revokedAt = now;
-        }
-
-        tx.set(ref, stripUndefined(updated));
-        const grantId = `${updated.offerId}_${updated.requestingHrUid}`;
-        const grant: OfferConsentGrant = {
-          id: grantId,
-          offerId: updated.offerId,
-          candidateUid: updated.candidateUid,
-          requestingHrUid: updated.requestingHrUid,
-          organizationId: updated.organizationId,
-          status: updated.status,
-          expiresAtMs: Date.parse(updated.expiresAt),
-          revokedAt: updated.revokedAt,
-          updatedAt: now,
-        };
-        tx.set(this.col('offerConsentGrants').doc(grantId), stripUndefined(grant));
-
-        if (params.notification) {
-          tx.set(
-            this.col('notifications').doc(params.notification.id),
-            stripUndefined({ ...params.notification, isDemo: false }),
-          );
-        }
-        tx.set(
-          this.col('auditLogs').doc(params.audit.id),
-          stripUndefined({ ...params.audit, isDemo: false }),
-        );
-        return updated;
-      });
-    } catch (err) {
-      mapFirestoreError(err, 'transitionConsentStatus');
-    }
+    return transitionConsentStatusInFirestore(this.context, params);
   }
 
   async createFraudReportWithInvestigation(params: {
