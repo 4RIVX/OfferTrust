@@ -4,18 +4,14 @@ import compression from 'compression';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import multer from 'multer';
-import {
-  appealSchema,
-  organizationCreateSchema,
-  orgMemberSchema,
-  resolveAppealSchema,
-} from '../src/shared/schemas.ts';
+import { organizationCreateSchema, orgMemberSchema } from '../src/shared/schemas.ts';
 import type { Organization, OrganizationMember } from '../src/shared/types.ts';
 import { computeAnalyticsOverview, computeCompensationAnalytics } from './analytics.ts';
 import { buildGuidance, type AssistantGuidanceData } from './assistant.ts';
 import { loadServerConfig, validateServerConfig, type ServerConfig } from './config.ts';
 import { createRouteHelpers } from './lib/routeHelpers.ts';
 import { createAuthRouter } from './routes/auth.ts';
+import { createAppealsRouter } from './routes/appeals.ts';
 import { createBlacklistRouter } from './routes/blacklist.ts';
 import { createConsentRouter } from './routes/consent.ts';
 import { createDocumentsRouter } from './routes/documents.ts';
@@ -268,115 +264,7 @@ export function createApp(options: CreateAppOptions = {}) {
 
   app.use(createBlacklistRouter(routeDependencies));
 
-  // Appeals
-  app.get(
-    '/api/blacklist/appeals',
-    authenticate,
-    requireProfile,
-    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-      try {
-        const ctx = req.authContext!;
-        const repo = repoFor(ctx);
-        const profile = ctx.profile!;
-        const visible =
-          profile.role === 'PLATFORM_ADMIN'
-            ? await repo.listAppeals()
-            : await repo.listAppeals(profile.uid);
-        res.json({ appeals: visible });
-      } catch (err) {
-        next(err);
-      }
-    },
-  );
-
-  app.post(
-    '/api/blacklist/appeals',
-    authenticate,
-    requireProfile,
-    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-      try {
-        const ctx = req.authContext!;
-        const repo = repoFor(ctx);
-        const profile = ctx.profile!;
-        const parsed = appealSchema.parse(req.body);
-        const now = new Date().toISOString();
-        const appealId = generateSafeId('appeal');
-
-        const membership =
-          profile.role === 'HR' || profile.role === 'COMPANY_ADMIN'
-            ? await isVerifiedActiveOrgMember(repo, profile)
-            : { verified: false };
-
-        const appeal = await repo.createAppeal({
-          appeal: {
-            id: appealId,
-            targetRecordId: parsed.targetRecordId,
-            targetType: parsed.targetType,
-            appellantUid: profile.uid,
-            statement: sanitizeText(parsed.statement),
-            status: 'SUBMITTED',
-            isDemo: ctx.isDemo,
-            createdAt: now,
-            updatedAt: now,
-          },
-          actorUid: profile.uid,
-          actorRole: profile.role,
-          actorOrgId: profile.organizationId,
-          isVerifiedOrgMember: membership.verified,
-          audit: buildAudit({
-            actorUid: profile.uid,
-            actorRole: profile.role,
-            action: 'APPEAL_SUBMITTED',
-            targetEntity: `appeal:${appealId}`,
-            metadataSummary: `Target=${parsed.targetType}:${parsed.targetRecordId}`,
-            isDemo: ctx.isDemo,
-          }),
-        });
-
-        res.status(201).json({ appeal });
-      } catch (err) {
-        next(err);
-      }
-    },
-  );
-
-  app.patch(
-    '/api/blacklist/appeals/:id',
-    authenticate,
-    requireProfile,
-    requireRole('PLATFORM_ADMIN'),
-    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-      try {
-        const ctx = req.authContext!;
-        const repo = repoFor(ctx);
-        const profile = ctx.profile!;
-        const parsed = resolveAppealSchema.parse(req.body);
-        const appealId = String(req.params.id || '');
-
-        const appeal = await repo.resolveAppeal({
-          appealId,
-          status: parsed.status,
-          resolutionNote: sanitizeText(parsed.resolutionNote),
-          audit: buildAudit({
-            actorUid: profile.uid,
-            actorRole: profile.role,
-            action: 'APPEAL_RESOLVED',
-            targetEntity: `appeal:${appealId}`,
-            metadataSummary: `Status=${parsed.status}`,
-            isDemo: ctx.isDemo,
-          }),
-        });
-
-        if (!appeal) {
-          res.status(404).json({ error: 'Appeal not found.', code: 'NOT_FOUND' });
-          return;
-        }
-        res.json({ appeal });
-      } catch (err) {
-        next(err);
-      }
-    },
-  );
+  app.use(createAppealsRouter(routeDependencies));
 
   // Organizations & Members
   app.get(
