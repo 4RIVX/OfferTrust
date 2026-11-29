@@ -27,7 +27,11 @@ import type {
   VerificationEvent,
   VerificationRequest,
 } from '../../src/shared/types.ts';
-import type { OfferCountFilter, OfferListFilter } from './types.ts';
+import type {
+  ConsentRequestListFilter,
+  OfferCountFilter,
+  OfferListFilter,
+} from './types.ts';
 import { sanitizeText } from '../security.ts';
 import {
   type DatabaseHealthReport,
@@ -1169,30 +1173,49 @@ export class FirestoreRepository implements OfferTrustRepository {
     }
   }
 
-  async listConsentRequests(filter?: {
-    candidateUid?: string;
-    organizationId?: string;
-    requestingHrUid?: string;
-    offerId?: string;
-  }): Promise<ConsentRequest[]> {
+  async listConsentRequests(filter?: ConsentRequestListFilter): Promise<ConsentRequest[]> {
     try {
       let items: ConsentRequest[];
+
+      const loadByField = async (
+        field: 'candidateUid' | 'organizationId' | 'requestingHrUid' | 'offerId',
+        value: string,
+      ) => {
+        let query: FirebaseFirestore.Query = this.col('consentRequests').where(field, '==', value);
+        if (filter?.limit !== undefined) {
+          query = query.orderBy('createdAt', 'desc').limit(filter.limit);
+        }
+        const snap = await query.get();
+        return snap.docs
+          .map((d) => d.data() as ConsentRequest)
+          .filter((c) => !isDemoMarked(c))
+          .map(isProductionRecord);
+      };
+
       if (filter?.candidateUid) {
-        const snap = await this.col('consentRequests')
-          .where('candidateUid', '==', filter.candidateUid)
-          .get();
-        items = snap.docs
-          .map((d) => d.data() as ConsentRequest)
-          .filter((c) => !isDemoMarked(c))
-          .map(isProductionRecord);
+        items = await loadByField('candidateUid', filter.candidateUid);
       } else if (filter?.offerId) {
-        const snap = await this.col('consentRequests').where('offerId', '==', filter.offerId).get();
-        items = snap.docs
-          .map((d) => d.data() as ConsentRequest)
-          .filter((c) => !isDemoMarked(c))
-          .map(isProductionRecord);
+        items = await loadByField('offerId', filter.offerId);
+      } else if (
+        filter?.organizationId &&
+        filter.requestingHrUid &&
+        filter.limit !== undefined
+      ) {
+        const [organizationRequests, hrRequests] = await Promise.all([
+          loadByField('organizationId', filter.organizationId),
+          loadByField('requestingHrUid', filter.requestingHrUid),
+        ]);
+        items = Array.from(
+          new Map([...organizationRequests, ...hrRequests].map((request) => [request.id, request])).values(),
+        );
+      } else if (filter?.requestingHrUid && filter.limit !== undefined) {
+        items = await loadByField('requestingHrUid', filter.requestingHrUid);
       } else {
-        const snap = await this.col('consentRequests').get();
+        let query: FirebaseFirestore.Query = this.col('consentRequests');
+        if (filter?.limit !== undefined) {
+          query = query.orderBy('createdAt', 'desc').limit(filter.limit);
+        }
+        const snap = await query.get();
         items = snap.docs
           .map((d) => d.data() as ConsentRequest)
           .filter((c) => !isDemoMarked(c))
@@ -1209,7 +1232,8 @@ export class FirestoreRepository implements OfferTrustRepository {
         items = items.filter((c) => c.requestingHrUid === filter.requestingHrUid);
       }
 
-      return items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      const sorted = items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      return filter?.limit === undefined ? sorted : sorted.slice(0, filter.limit);
     } catch (err) {
       mapFirestoreError(err, 'listConsentRequests');
     }

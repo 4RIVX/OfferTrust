@@ -32,6 +32,14 @@ export interface OfferListFilter {
 
 export type OfferCountFilter = Omit<OfferListFilter, 'limit' | 'offset'>;
 
+export interface ConsentRequestListFilter {
+  candidateUid?: string;
+  organizationId?: string;
+  requestingHrUid?: string;
+  offerId?: string;
+  limit?: number;
+}
+
 export interface OfferConsentGrant {
   id: string; // `${offerId}_${requestingHrUid}`
   offerId: string;
@@ -208,12 +216,7 @@ export interface OfferTrustRepository {
   listVerificationEvents(offerId?: string): Promise<VerificationEvent[]>;
 
   // Consent
-  listConsentRequests(filter?: {
-    candidateUid?: string;
-    organizationId?: string;
-    requestingHrUid?: string;
-    offerId?: string;
-  }): Promise<ConsentRequest[]>;
+  listConsentRequests(filter?: ConsentRequestListFilter): Promise<ConsentRequest[]>;
   getConsentRequestById(consentId: string): Promise<ConsentRequest | null>;
   createConsentRequest(params: {
     consent: ConsentRequest;

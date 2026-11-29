@@ -27,7 +27,7 @@ import type {
 } from '../../src/shared/types.ts';
 import { sanitizeText } from '../security.ts';
 import type { PrivateDocumentStorageAdapter } from '../storage.ts';
-import type { OfferCountFilter, OfferListFilter } from './types.ts';
+import type { ConsentRequestListFilter, OfferCountFilter, OfferListFilter } from './types.ts';
 import { createDemoSeedData } from './demoSeed.ts';
 import {
   type DatabaseHealthReport,
@@ -815,12 +815,7 @@ export class InMemoryRepository implements OfferTrustRepository {
     return structuredClone(items);
   }
 
-  async listConsentRequests(filter?: {
-    candidateUid?: string;
-    organizationId?: string;
-    requestingHrUid?: string;
-    offerId?: string;
-  }): Promise<ConsentRequest[]> {
+  async listConsentRequests(filter?: ConsentRequestListFilter): Promise<ConsentRequest[]> {
     let items = this.state.consentRequests;
     if (filter?.candidateUid) {
       items = items.filter((c) => c.candidateUid === filter.candidateUid);
@@ -837,7 +832,9 @@ export class InMemoryRepository implements OfferTrustRepository {
     if (filter?.offerId) {
       items = items.filter((c) => c.offerId === filter.offerId);
     }
-    return structuredClone(items);
+    return structuredClone(
+      filter?.limit === undefined ? items : items.slice(0, filter.limit),
+    );
   }
 
   async getConsentRequestById(consentId: string): Promise<ConsentRequest | null> {

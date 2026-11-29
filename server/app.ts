@@ -46,6 +46,9 @@ import {
   StorageUnavailableError,
 } from './storage.ts';
 
+const ASSISTANT_LIST_LIMIT = 100;
+const COMPENSATION_ANALYTICS_OFFER_LIMIT = 1000;
+
 export interface CreateAppOptions {
   config?: ServerConfig;
   repository?: OfferTrustRepository;
@@ -1358,8 +1361,8 @@ export function createApp(options: CreateAppOptions = {}) {
 
         if (profile.role === 'CANDIDATE') {
           const [offers, consents] = await Promise.all([
-            repo.listOffers({ candidateUid: profile.uid }),
-            repo.listConsentRequests({ candidateUid: profile.uid }),
+            repo.listOffers({ candidateUid: profile.uid, limit: ASSISTANT_LIST_LIMIT }),
+            repo.listConsentRequests({ candidateUid: profile.uid, limit: ASSISTANT_LIST_LIMIT }),
           ]);
           data.offers = offers;
           data.consents = consents;
@@ -1369,11 +1372,15 @@ export function createApp(options: CreateAppOptions = {}) {
             repo.listConsentRequests({
               organizationId: profile.organizationId,
               requestingHrUid: profile.uid,
+              limit: ASSISTANT_LIST_LIMIT,
             }),
           ]);
           const offers =
             membership.verified && profile.organizationId
-              ? await repo.listOffers({ organizationId: profile.organizationId })
+              ? await repo.listOffers({
+                  organizationId: profile.organizationId,
+                  limit: ASSISTANT_LIST_LIMIT,
+                })
               : [];
           data.organizationMembership = {
             verified: membership.verified,
@@ -1385,7 +1392,10 @@ export function createApp(options: CreateAppOptions = {}) {
           const membership = await isVerifiedActiveOrgMember(repo, profile);
           const offers =
             membership.verified && profile.organizationId
-              ? await repo.listOffers({ organizationId: profile.organizationId })
+              ? await repo.listOffers({
+                  organizationId: profile.organizationId,
+                  limit: ASSISTANT_LIST_LIMIT,
+                })
               : [];
           data.organizationMembership = {
             verified: membership.verified,
@@ -1441,7 +1451,7 @@ export function createApp(options: CreateAppOptions = {}) {
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
         const repo = repoFor(req.authContext!);
-        const offers = await repo.listOffers();
+        const offers = await repo.listOffers({ limit: COMPENSATION_ANALYTICS_OFFER_LIMIT });
         const compensation = computeCompensationAnalytics(offers, {
           company: typeof req.query.company === 'string' ? req.query.company : undefined,
           role: typeof req.query.role === 'string' ? req.query.role : undefined,

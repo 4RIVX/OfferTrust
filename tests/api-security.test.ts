@@ -34,12 +34,14 @@ describe('OfferTrust API Integration & Security Tests (Demo Sandbox & RBAC)', ()
   let hrVertexToken = '';
   let coordinatorToken = '';
   let adminToken = '';
+  let demoRepo: InMemoryRepository;
 
   beforeAll(async () => {
     const storage = new InMemoryPrivateStorageAdapter();
+    demoRepo = new InMemoryRepository({ isDemo: true, storage });
     const { app } = createApp({
       repository: new InMemoryRepository({ isDemo: false, storage }),
-      demoRepository: new InMemoryRepository({ isDemo: true, storage }),
+      demoRepository: demoRepo,
       storage,
       disableRateLimit: true,
     });
@@ -644,6 +646,42 @@ describe('OfferTrust API Integration & Security Tests (Demo Sandbox & RBAC)', ()
         expect(row.averageCtc).toBeNull();
         expect(row.medianCtc).toBeNull();
       }
+    }
+  });
+
+  it('bounds assistant and compensation analytics repository reads', async () => {
+    const listOffers = vi.spyOn(demoRepo, 'listOffers');
+    const listConsentRequests = vi.spyOn(demoRepo, 'listConsentRequests');
+
+    try {
+      const candidateGuidance = await fetch(`${baseUrl}/api/assistant/guidance`, {
+        headers: { Authorization: `Bearer ${candidateToken}` },
+      });
+      const hrGuidance = await fetch(`${baseUrl}/api/assistant/guidance`, {
+        headers: { Authorization: `Bearer ${hrAcmeToken}` },
+      });
+      const compensationAnalytics = await fetch(`${baseUrl}/api/analytics/compensation`, {
+        headers: { Authorization: `Bearer ${coordinatorToken}` },
+      });
+
+      expect(candidateGuidance.status).toBe(200);
+      expect(hrGuidance.status).toBe(200);
+      expect(compensationAnalytics.status).toBe(200);
+      expect(listOffers).toHaveBeenCalledWith({ candidateUid: 'demo_candidate_1', limit: 100 });
+      expect(listOffers).toHaveBeenCalledWith(
+        expect.objectContaining({ organizationId: expect.any(String), limit: 100 }),
+      );
+      expect(listConsentRequests).toHaveBeenCalledWith({
+        candidateUid: 'demo_candidate_1',
+        limit: 100,
+      });
+      expect(listConsentRequests).toHaveBeenCalledWith(
+        expect.objectContaining({ requestingHrUid: expect.any(String), limit: 100 }),
+      );
+      expect(listOffers).toHaveBeenCalledWith({ limit: 1000 });
+    } finally {
+      listOffers.mockRestore();
+      listConsentRequests.mockRestore();
     }
   });
 });
