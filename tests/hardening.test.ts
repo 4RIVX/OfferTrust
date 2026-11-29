@@ -397,3 +397,72 @@ describe('Duplicate Detection Efficiency', () => {
     expect(j1.document.duplicateDetected || j2.document.duplicateDetected).toBe(true);
   });
 });
+
+// === Role-Aware OfferTrust Assistant tests ===
+describe('OfferTrust Assistant - Role-Aware Contextual Guidance', () => {
+  let baseUrl = '';
+  let server: ReturnType<ReturnType<typeof createApp>['app']['listen']>;
+  let candidateToken = '';
+  let hrVertexToken = '';
+  let adminToken = '';
+
+  beforeAll(async () => {
+    const storage = new InMemoryPrivateStorageAdapter();
+    const { app } = createApp({
+      repository: new InMemoryRepository({ isDemo: false, storage }),
+      demoRepository: new InMemoryRepository({ isDemo: true, storage }),
+      storage,
+      disableRateLimit: true,
+    });
+    const started = await startTestServer(app);
+    server = started.server;
+    baseUrl = started.baseUrl;
+
+    const login = async (uid: string) => {
+      const res = await fetch(`${baseUrl}/api/auth/demo-session`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ uid }),
+      });
+      return ((await res.json()) as { token: string }).token;
+    };
+
+    candidateToken = await login('demo_candidate_1');
+    hrVertexToken = await login('demo_hr_2');
+    adminToken = await login('demo_admin_1');
+  });
+
+  afterAll(async () => {
+    if (server) await new Promise<void>((resolve) => server.close(() => resolve()));
+  });
+
+  it('returns role-scoped advisory guidance without exposing unconsented compensation', async () => {
+    const unauthRes = await fetch(`${baseUrl}/api/assistant/guidance`);
+    expect(unauthRes.status).toBe(401);
+
+    const candRes = await fetch(`${baseUrl}/api/assistant/guidance`, {
+      headers: { Authorization: `Bearer ${candidateToken}` },
+    });
+    expect(candRes.status).toBe(200);
+    const candJson = (await candRes.json()) as { role: string; summary: string; advisoryNotice: string; items: unknown[] };
+    expect(candJson.role).toBe('CANDIDATE');
+    expect(candJson.advisoryNotice).toContain('Advisory guidance only');
+    expect(candJson.items.length).toBeGreaterThan(0);
+
+    const hrRes = await fetch(`${baseUrl}/api/assistant/guidance`, {
+      headers: { Authorization: `Bearer ${hrVertexToken}` },
+    });
+    expect(hrRes.status).toBe(200);
+    const hrJson = (await hrRes.json()) as { role: string; summary: string };
+    expect(hrJson.role).toBe('HR');
+    expect(hrJson.summary).not.toContain('185000');
+
+    const adminRes = await fetch(`${baseUrl}/api/assistant/guidance`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    expect(adminRes.status).toBe(200);
+    const adminJson = (await adminRes.json()) as { role: string; summary: string };
+    expect(adminJson.role).toBe('PLATFORM_ADMIN');
+    expect(adminJson.summary).toContain('Governance queue');
+  });
+});

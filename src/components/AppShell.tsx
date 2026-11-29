@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import type { UserRole } from '../shared/types';
+import { OfferTrustAssistant } from './OfferTrustAssistant';
 
 interface NavItem {
   label: string;
@@ -351,6 +352,7 @@ export function AppShell({
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             {actions}
+            <OfferTrustAssistant />
             {isDemo && (
               <span className="hidden sm:inline-block text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded whitespace-nowrap">
                 Isolated Demo Sandbox

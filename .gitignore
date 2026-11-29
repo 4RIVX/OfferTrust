@@ -10,5 +10,6 @@ server.js
 .private_vault/
 .offertrust_data/
 .playwright-cli/
+.vitest/
 firestore-debug.log
 firebase-debug.log

@@ -2,18 +2,100 @@
 
 **Verified Offers. Transparent Hiring. Trusted Recruitment.**
 
-OfferTrust is a full-stack recruitment offer verification platform connecting candidates, HR professionals, companies, placement coordinators, and platform administrators to prevent fake offer letters, duplicate offer submissions, misleading compensation claims, and unauthorized access to confidential recruitment records.
+> Secure AI-powered recruitment offer verification platform featuring duplicate detection, consent-based compensation sharing, fraud investigation, and evidence-backed accountability.
 
-## Architecture Overview
+---
 
-- **Frontend (`/src`)**: React 19, TypeScript, Vite, Tailwind CSS v4, React Router, React Hook Form, Zod, Lucide React.
-- **Backend (`/server.ts`, `/server/*`)**: Express.js REST API, Helmet security headers, strict origin CORS policy, targeted rate limiting, centralized error handling (`DatabaseUnavailableError` / `StorageUnavailableError` -> `503`), and role-based authorization middleware (`CANDIDATE`, `HR`, `COMPANY_ADMIN`, `PLACEMENT_COORDINATOR`, `PLATFORM_ADMIN`).
-- **Authentication & Authoritative Database**: Firebase Authentication (Google Sign-In) with server-side `firebase-admin/auth` ID token verification (`verifyIdToken`), Cloud Firestore (`firebase-admin/firestore`) as the sole authoritative backend persistence layer via `FirestoreRepository` with Firestore transactions, strict client write denial in `firestore.rules`, and isolated synthetic demo sandboxing (`InMemoryRepository`, `isDemo: true`) that never touches production data.
-- **Private Document Vault (`/server/storage.ts`)**: `PrivateDocumentStorageAdapter` supporting Google Cloud Storage (`GcsPrivateStorageAdapter`) with uniform bucket-level access & public access prevention checks in production, and a local non-public vault directory in dev—strictly mediated via authenticated `/api/documents/:id/download` streaming with zero public URLs.
-- **Document Processing & Advisory AI (`/server/geminiExtractor.ts`)**: PDF signature validation (`%PDF-`), SHA-256 cryptographic fingerprinting, text extraction (`pdf-parse`), exact & normalized similarity duplicate detection, and server-side Gemini structured extraction validated with Zod strictly as advisory evidence.
-- **Analytics & Privacy Safeguards (`/server/analytics.ts`)**: Real verification duration computed from verification request/event timestamps (`null` when 0 decided offers), strict per-currency aggregation (`USD`, `INR`, etc.), and automatic cohort suppression (`suppressed: true`, `n < 3`) to protect individual compensation privacy.
+## 1. Chosen Vertical & Target Personas
 
-## Quick Start
+- **Chosen Vertical**: **Recruitment and Hiring Technology (HRTech / Trust & Verification)**
+- **Target Personas**:
+  - **Candidates**: Job seekers who receive recruitment offer letters, want cryptographic verification of authenticity, and need strict control over who can view their compensation details.
+  - **HR Professionals**: Verified recruiters and talent acquisition specialists who issue official offers, verify candidate-submitted letters for their organization, and request time-limited consent to view competing compensation.
+  - **Company Administrators**: Organization owners who complete corporate domain/registration verification and manage authorized HR staff permissions (`canVerifyOffers`, `canIssueOffers`).
+  - **Placement Coordinators**: University or institutional placement officers who monitor anonymized cohort verification progress and compensation trends without accessing individual candidate PII.
+  - **Platform Administrators**: Trust & safety moderators who verify organizations, review fraud reports, independently verify forensic evidence, adjudicate evidence-backed blacklist decisions, and resolve appeals.
+
+---
+
+## 2. Problem Being Solved
+
+Modern recruitment suffers from four interrelated trust failures:
+1. **Forged and Tampered Offer Letters**: Unverified PDFs with inflated compensation or impersonated company branding circulate during salary negotiations and campus placements.
+2. **Duplicate & Recycled Submissions**: Identical or slightly modified offer letters are submitted multiple times across teams or cohorts without detection.
+3. **Unauthorized Compensation & PII Exposure**: Cross-company HR teams or third parties can gain visibility into candidate names, offer metadata, and confidential salary breakdowns without explicit candidate consent.
+4. **Unaccountable Blacklisting**: Ad-hoc accusations or automated AI flags can unfairly harm candidates or recruiters without verified evidence, dual-control review, or an appeal process.
+
+---
+
+## 3. Solution Approach & Context-Aware Decision Logic
+
+OfferTrust enforces **zero-trust, role-aware, and consent-gated** business logic across both the backend API and Firestore security rules:
+
+- **Context-Aware RBAC & Organization Verification**:
+  - Every API route enforces Firebase ID token verification (`email_verified == true`) and role checks (`CANDIDATE`, `HR`, `COMPANY_ADMIN`, `PLACEMENT_COORDINATOR`, `PLATFORM_ADMIN`).
+  - `HR` and `COMPANY_ADMIN` users cannot issue or verify offers until their organization is `VERIFIED` and their `OrganizationMember` record is `ACTIVE` with explicit `canIssueOffers` / `canVerifyOffers` flags.
+  - Self-verification is blocked: candidates cannot verify their own offers, and cross-organization verification is prohibited.
+- **Consent-Gated Privacy & Cross-Company Isolation**:
+  - HR search (`GET /api/offers`) is strictly scoped to the HR user's own organization. Cross-organization offers are discoverable **only** when the candidate has granted an active, non-expired, non-revoked consent (`isConsentActive`).
+  - Revoking consent immediately terminates cross-company visibility and redacts compensation (`annualCtc: null`, `compensationRedacted: true`).
+  - Placement Coordinators see anonymized cohort metrics only; cohorts with `n < 3` are automatically suppressed.
+- **Evidence-Backed Accountability (No Auto-Blacklisting)**:
+  - Evidence submissions (`POST /api/investigations/:id/evidence`) always start as `verifiedByAdmin: false`, support private file uploads with SHA-256 fingerprints, and must be independently verified via `POST /api/evidence/:id/verify` (submitter self-verification is blocked).
+  - Blacklist decisions (`POST /api/blacklist/decisions`) are rejected unless backed by an independently verified evidence record belonging to the target investigation.
+- **Role-Aware OfferTrust Assistant (`GET /api/assistant/guidance` & Header Drawer)**:
+  - Dynamically inspects only the authenticated user's permitted workspace state to surface contextual guidance:
+    - **Candidate**: Offer verification progress, duplicate warnings, and pending consent requests.
+    - **HR**: Organization verification status, pending org reviews, and consent-gated compensation policy.
+    - **Company Admin**: Offers awaiting verification and HR team permission governance.
+    - **Placement Coordinator**: Anonymized cohort verification summary respecting `n < 3` suppression.
+    - **Platform Admin**: Open fraud reports, unverified evidence awaiting review, pending orgs, and appeals.
+
+---
+
+## 4. How the Solution Works (End-to-End Workflow)
+
+1. **Authentication & Onboarding**: Users sign in via Firebase Authentication (Google Sign-In with verified email) or use the isolated Demo Sandbox (`InMemoryRepository`). Organization roles enter `VERIFICATION_PENDING` until a Platform Admin approves their organization.
+2. **Private Document Upload & Hashing**: Candidates or verified HR upload a PDF offer letter (`POST /api/documents/upload`). The backend validates `%PDF-` magic bytes, computes a SHA-256 fingerprint, runs a Firestore transactional duplicate check (`findDocumentBySha256`), extracts text (`pdf-parse`), and stores the file in a private GCS bucket (never via public URLs; served only via authenticated `GET /api/documents/:id/download`).
+3. **Offer Creation & 5-Stage Verification**: The offer is linked atomically (`createOfferWithDocument`) to prevent concurrent re-linking races. Verified HR/Company Admins verify or reject offers with immutable `VerificationEvent` and `AuditLog` records.
+4. **Consent-Based Compensation Sharing**: External HR requests time-limited access (`POST /api/consent/request`). Candidates approve, reject, or immediately revoke consent (`POST /api/consent/:id/revoke`).
+5. **Fraud Reporting, Evidence Verification & Appeals**: Any authenticated user can submit a fraud report, creating an `Investigation`. Evidence (with optional private file + SHA-256 hash) is attached unverified, verified by an independent Platform Admin, and used to support `CONFIRMED` blacklist decisions or `APPEAL` resolutions.
+
+---
+
+## 5. AI Integration & Its Limitations
+
+- **Gemini Document Extraction (`/server/geminiExtractor.ts`)**: Uses `gemini-4-hydrogen` on the backend to extract structured offer fields (company, role, CTC breakdown, dates) and flag potential anomalies.
+- **Role-Aware OfferTrust Assistant (`/api/assistant/guidance`, `src/components/OfferTrustAssistant.tsx`)**: Provides context-aware next-step guidance tailored to each role's permitted state.
+- **Strict Non-Authoritative Guardrails**:
+  - AI output is **advisory only** (validated with Zod).
+  - AI **never** auto-approves or auto-rejects offers, **never** bypasses consent redaction, and **never** issues blacklist decisions.
+  - When `GEMINI_API_KEY` is absent or unavailable, document upload and verification continue cleanly without blocking core workflows.
+
+---
+
+## 6. Assumptions & Limitations
+
+- **Security & Privacy Assumptions**:
+  - Production deployments require `NODE_ENV=production`, `DATABASE_DRIVER=firestore`, `STORAGE_DRIVER=gcs`, and a private `GCS_BUCKET_NAME` with **Uniform Bucket-Level Access** and **Public Access Prevention (`enforced`)**; startup fails fast otherwise.
+  - Direct client writes to Firestore are denied by `firestore.rules`; all authoritative mutations occur server-side via `firebase-admin/firestore` transactions.
+  - Demo sandbox data (`isDemo: true`) is strictly isolated in `InMemoryRepository` and can be disabled in production via `ENABLE_DEMO_MODE=false`.
+- **Technical Assumptions & Limitations**:
+  - Node.js `>=20.19.0 || >=22.12.0` is required for Vite 8.
+  - Exact duplicate detection uses `O(1)` SHA-256 hash lookup + transactional uniqueness; optional normalized-text similarity comparison (`calculateTextSimilarity`) is advisory.
+  - Live Cloud Run / GCS / Gemini runtime checks require GCP credentials and IAM permissions (`roles/datastore.user`, `roles/storage.objectAdmin`, `roles/storage.legacyBucketReader`).
+
+---
+
+## 7. Architecture Overview
+
+- **Frontend (`/src`)**: React 19, TypeScript, Vite 8, Tailwind CSS v4, React Router, React Hook Form, Zod, Lucide React.
+- **Backend (`/server.ts`, `/server/*`)**: Express.js REST API, Helmet security headers, strict origin CORS policy, targeted rate limiting, centralized error handling (`503` on DB/Storage unavailability), and RBAC middleware.
+- **Database & Storage**: Cloud Firestore (`FirestoreRepository`) with transactions + `GcsPrivateStorageAdapter` for private PDFs and evidence attachments.
+
+---
+
+## 8. Installation, Running, Testing & Deployment
 
 1. **Install dependencies**:
    ```bash
@@ -25,28 +107,20 @@ OfferTrust is a full-stack recruitment offer verification platform connecting ca
    ```bash
    npm run dev
    ```
-   Server binds to `0.0.0.0:3000` (or `PORT` env var) and serves both `/api/*` and the Vite React client.
-4. **Run automated tests, rules checks, & Firestore Emulator verification**:
+   Binds to `0.0.0.0:3000` (or `PORT`) and serves both `/api/*` and the Vite React client.
+4. **Run automated tests, rules lint, & Firestore Emulator verification**:
    ```bash
+   npm run lint
    npm test
    npm run test:rules
    npm run test:emulator
-   npm run lint
    ```
 5. **Build and run production bundle**:
    ```bash
    npm run build
-   NODE_ENV=production npm start
+   NODE_ENV=production DATABASE_DRIVER=firestore STORAGE_DRIVER=gcs GCS_BUCKET_NAME=<bucket> npm start
    ```
    (`npm run build` outputs the frontend SPA in `dist/` and bundles the backend into `server.js` via `esbuild`.)
-
-## Core Roles & Workflows
-
-- **Candidate**: Upload PDF offer letters, track 5-stage verification progress, update offer acceptance lifecycle separately from verification status, approve/time-limit/revoke compensation consent, submit fraud reports, and file appeals.
-- **HR**: Request explicit time-limited compensation access (never granted by default), view redacted vs consented compensation, issue company offers, verify authentic offers, and flag suspicious letters.
-- **Company Admin**: Manage organization profile, submit registration/domain verification, manage authorized HR staff, and issue/verify organization offers.
-- **Placement Coordinator**: Monitor anonymized cohort analytics and verification progress while respecting candidate compensation privacy (`n < 3` suppression and candidate PII redaction).
-- **Platform Admin**: Review organization verifications, investigate fraud reports, record verified evidence, make restricted evidence-based blacklist decisions, adjudicate appeals, and inspect the append-only audit log.
 
 ## Additional Documentation
 
