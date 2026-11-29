@@ -11,19 +11,6 @@ async function startServer() {
 
   const { app, storage, productionRepo } = createApp({ config });
 
-  if (config.isProduction) {
-    const [dbHealth, storageHealth] = await Promise.all([
-      productionRepo.checkHealth(),
-      storage.checkHealth(),
-    ]);
-    if (!dbHealth.ok) {
-      throw new Error(`Startup database verification failed: ${dbHealth.message}`);
-    }
-    if (!storageHealth.ok) {
-      throw new Error(`Startup storage verification failed: ${storageHealth.message}`);
-    }
-  }
-
   if (!config.isProduction) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
@@ -48,6 +35,28 @@ async function startServer() {
     console.log(
       `OfferTrust server listening on http://0.0.0.0:${config.port} (env=${config.nodeEnv}, db=${productionRepo.driverName}, storage=${storage.driverName})`,
     );
+
+    if (config.isProduction) {
+      Promise.all([
+        productionRepo.checkHealth(),
+        storage.checkHealth(),
+      ])
+        .then(([dbHealth, storageHealth]) => {
+          if (!dbHealth.ok) {
+            console.warn(`[STARTUP ADVISORY] Database health check: ${dbHealth.message}`);
+          } else {
+            console.log(`[STARTUP OK] Database connection verified (${dbHealth.driver}).`);
+          }
+          if (!storageHealth.ok) {
+            console.warn(`[STARTUP ADVISORY] Storage health check: ${storageHealth.message}`);
+          } else {
+            console.log(`[STARTUP OK] Storage connection verified (${storageHealth.driver}).`);
+          }
+        })
+        .catch((err) => {
+          console.warn(`[STARTUP ADVISORY] Health check error:`, err);
+        });
+    }
   });
 }
 

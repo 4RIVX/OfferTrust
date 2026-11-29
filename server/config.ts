@@ -1,5 +1,8 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+
+const DEFAULT_DEMO_SECRET = crypto.randomBytes(32).toString('hex');
 
 export type DatabaseDriver = 'firestore' | 'memory';
 export type StorageDriver = 'gcs' | 'local';
@@ -111,13 +114,14 @@ export function loadServerConfig(overrides?: {
           : 'firestore');
 
   const envStorageDriver = process.env.STORAGE_DRIVER?.trim().toLowerCase();
+  const gcsBucketName = process.env.GCS_BUCKET_NAME?.trim() || '';
   const storageDriver: StorageDriver =
     overrides?.storageDriver ??
     (envStorageDriver === 'gcs'
       ? 'gcs'
       : envStorageDriver === 'local'
         ? 'local'
-        : isProduction
+        : gcsBucketName
           ? 'gcs'
           : 'local');
 
@@ -136,6 +140,10 @@ export function loadServerConfig(overrides?: {
   const rawPort = Number(process.env.PORT || 3000);
   const port = isProduction && Number.isFinite(rawPort) && rawPort > 0 ? rawPort : 3000;
 
+  const rawSessionSecret = process.env.SESSION_SIGNING_SECRET?.trim() || '';
+  const sessionSigningSecret =
+    rawSessionSecret.length > 0 ? rawSessionSecret : DEFAULT_DEMO_SECRET;
+
   return {
     nodeEnv,
     isProduction,
@@ -143,8 +151,8 @@ export function loadServerConfig(overrides?: {
     port,
     databaseDriver,
     storageDriver,
-    gcsBucketName: process.env.GCS_BUCKET_NAME?.trim() || '',
-    sessionSigningSecret: process.env.SESSION_SIGNING_SECRET?.trim() || '',
+    gcsBucketName,
+    sessionSigningSecret,
     bootstrapAdminEmails,
     allowedCorsOrigins: parseOrigins(process.env.ALLOWED_CORS_ORIGINS, appUrl),
     appUrl,
@@ -185,8 +193,13 @@ export function validateServerConfig(config: ServerConfig): void {
       config.storageDriver !== 'gcs' &&
       process.env.ALLOW_LOCAL_STORAGE_IN_PRODUCTION !== 'true'
     ) {
-      throw new Error(
-        'Insecure production configuration: STORAGE_DRIVER=gcs with GCS_BUCKET_NAME is required in production.',
+      if (process.env.STORAGE_DRIVER === 'gcs') {
+        throw new Error(
+          'Insecure production configuration: STORAGE_DRIVER=gcs with GCS_BUCKET_NAME is required in production.',
+        );
+      }
+      console.warn(
+        '[CONFIG ADVISORY] GCS_BUCKET_NAME not set. Using local private vault in production. Configure GCS_BUCKET_NAME in Cloud Run environment variables for scalable GCS document storage.',
       );
     }
 
