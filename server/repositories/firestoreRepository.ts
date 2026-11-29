@@ -77,6 +77,13 @@ import {
   updateOfferLifecycleStatus as updateOfferLifecycleStatusInFirestore,
   verifyOfferDecision as verifyOfferDecisionInFirestore,
 } from './firestore/offers.ts';
+import {
+  addEvidenceRecord as addEvidenceRecordInFirestore,
+  createFraudReportWithInvestigation as createFraudReportWithInvestigationInFirestore,
+  listFraudReports as listFraudReportsFromFirestore,
+  listInvestigationsBundle as listInvestigationsBundleFromFirestore,
+  updateFraudReportAndInvestigation as updateFraudReportAndInvestigationInFirestore,
+} from './firestore/investigations.ts';
 
 export function getOrInitFirebaseAdminApp(projectId: string): App {
   if (getApps().length > 0) {
@@ -432,42 +439,11 @@ export class FirestoreRepository implements OfferTrustRepository {
     notifications: NotificationItem[];
     audit: AuditLog;
   }): Promise<FraudReport> {
-    try {
-      return await this.db.runTransaction(async (tx) => {
-        const savedReport: FraudReport = { ...params.report, isDemo: false };
-        const savedInv: Investigation = { ...params.investigation, isDemo: false };
-        tx.set(this.col('fraudReports').doc(savedReport.id), stripUndefined(savedReport));
-        tx.set(this.col('investigations').doc(savedInv.id), stripUndefined(savedInv));
-        for (const notif of params.notifications) {
-          tx.set(
-            this.col('notifications').doc(notif.id),
-            stripUndefined({ ...notif, isDemo: false }),
-          );
-        }
-        tx.set(
-          this.col('auditLogs').doc(params.audit.id),
-          stripUndefined({ ...params.audit, isDemo: false }),
-        );
-        return savedReport;
-      });
-    } catch (err) {
-      mapFirestoreError(err, 'createFraudReportWithInvestigation');
-    }
+    return createFraudReportWithInvestigationInFirestore(this.context, params);
   }
 
   async listFraudReports(reporterUid?: string): Promise<FraudReport[]> {
-    try {
-      const snap = reporterUid
-        ? await this.col('fraudReports').where('reporterUid', '==', reporterUid).get()
-        : await this.col('fraudReports').get();
-      return snap.docs
-        .map((d) => d.data() as FraudReport)
-        .filter((r) => !isDemoMarked(r))
-        .map(isProductionRecord)
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    } catch (err) {
-      mapFirestoreError(err, 'listFraudReports');
-    }
+    return listFraudReportsFromFirestore(this.context, reporterUid);
   }
 
   async updateFraudReportAndInvestigation(params: {
@@ -476,49 +452,7 @@ export class FirestoreRepository implements OfferTrustRepository {
     findings: string;
     audit: AuditLog;
   }): Promise<{ report: FraudReport; investigation: Investigation | null } | null> {
-    try {
-      return await this.db.runTransaction(async (tx) => {
-        const reportRef = this.col('fraudReports').doc(params.reportId);
-        const reportSnap = await tx.get(reportRef);
-        if (!reportSnap.exists || isDemoMarked(reportSnap.data())) return null;
-
-        const invSnap = await tx.get(
-          this.col('investigations').where('fraudReportId', '==', params.reportId).limit(1),
-        );
-
-        const now = new Date().toISOString();
-        const updatedReport: FraudReport = {
-          ...isProductionRecord(reportSnap.data() as FraudReport),
-          status: params.status,
-          updatedAt: now,
-        };
-        tx.set(reportRef, stripUndefined(updatedReport));
-
-        let updatedInv: Investigation | null = null;
-        if (!invSnap.empty) {
-          const invDoc = invSnap.docs[0];
-          const invStatus: Investigation['status'] =
-            params.status === 'REPORT_SUBMITTED' || params.status === 'APPEALED'
-              ? 'UNDER_INVESTIGATION'
-              : params.status;
-          updatedInv = {
-            ...isProductionRecord(invDoc.data() as Investigation),
-            status: invStatus,
-            findings: params.findings,
-            updatedAt: now,
-          };
-          tx.set(invDoc.ref, stripUndefined(updatedInv));
-        }
-
-        tx.set(
-          this.col('auditLogs').doc(params.audit.id),
-          stripUndefined({ ...params.audit, isDemo: false }),
-        );
-        return { report: updatedReport, investigation: updatedInv };
-      });
-    } catch (err) {
-      mapFirestoreError(err, 'updateFraudReportAndInvestigation');
-    }
+    return updateFraudReportAndInvestigationInFirestore(this.context, params);
   }
 
   async listInvestigationsBundle(): Promise<{
@@ -526,56 +460,14 @@ export class FirestoreRepository implements OfferTrustRepository {
     evidenceRecords: EvidenceRecord[];
     fraudReports: FraudReport[];
   }> {
-    try {
-      const [invSnap, evSnap, repSnap] = await Promise.all([
-        this.col('investigations').get(),
-        this.col('evidenceRecords').get(),
-        this.col('fraudReports').get(),
-      ]);
-      return {
-        investigations: invSnap.docs
-          .map((d) => d.data() as Investigation)
-          .filter((x) => !isDemoMarked(x))
-          .map(isProductionRecord)
-          .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-        evidenceRecords: evSnap.docs
-          .map((d) => d.data() as EvidenceRecord)
-          .filter((x) => !isDemoMarked(x))
-          .map(isProductionRecord)
-          .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-        fraudReports: repSnap.docs
-          .map((d) => d.data() as FraudReport)
-          .filter((x) => !isDemoMarked(x))
-          .map(isProductionRecord)
-          .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-      };
-    } catch (err) {
-      mapFirestoreError(err, 'listInvestigationsBundle');
-    }
+    return listInvestigationsBundleFromFirestore(this.context);
   }
 
   async addEvidenceRecord(params: {
     evidence: EvidenceRecord;
     audit: AuditLog;
   }): Promise<EvidenceRecord | null> {
-    try {
-      return await this.db.runTransaction(async (tx) => {
-        const invSnap = await tx.get(
-          this.col('investigations').doc(params.evidence.investigationId),
-        );
-        if (!invSnap.exists || isDemoMarked(invSnap.data())) return null;
-
-        const saved: EvidenceRecord = { ...params.evidence, isDemo: false };
-        tx.set(this.col('evidenceRecords').doc(saved.id), stripUndefined(saved));
-        tx.set(
-          this.col('auditLogs').doc(params.audit.id),
-          stripUndefined({ ...params.audit, isDemo: false }),
-        );
-        return saved;
-      });
-    } catch (err) {
-      mapFirestoreError(err, 'addEvidenceRecord');
-    }
+    return addEvidenceRecordInFirestore(this.context, params);
   }
 
   async listBlacklistRecords(): Promise<BlacklistRecord[]> {
