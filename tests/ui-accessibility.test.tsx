@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import { apiFetch } from '../src/lib/api';
+import { AppShell } from '../src/components/AppShell';
 import { StatusBadge } from '../src/components/StatusBadge';
 import { UnauthorizedPage } from '../src/pages/UnauthorizedPage';
 import { OfferTrustAssistant } from '../src/components/OfferTrustAssistant';
@@ -117,7 +118,10 @@ vi.mock('../src/lib/api', () => ({
   }),
 }));
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  mockAuthState.profile.role = 'CANDIDATE';
+  vi.restoreAllMocks();
+});
 
 describe('OfferTrust UI & Accessibility Tests', () => {
   it('StatusBadge always renders explicit human-readable text alongside status styling', () => {
@@ -328,6 +332,59 @@ describe('OfferTrust UI & Accessibility Tests', () => {
     expect(getByRole('main')).toBeInTheDocument();
   });
 
+  it('ConsentRequestsPage approves and rejects pending requests', async () => {
+    const makeRequest = (id: string, requestingHrName: string) => ({
+      id,
+      candidateUid: 'u_test_cand',
+      candidateName: 'Test Candidate',
+      organizationId: 'org_test',
+      organizationName: 'Test Organization',
+      offerId: 'offer_test',
+      requestingHrUid: `hr_${id}`,
+      requestingHrName,
+      requestedFields: 'compensation',
+      status: 'PENDING',
+      createdAt: '2026-11-01T00:00:00.000Z',
+      expiresAt: '2026-12-01T00:00:00.000Z',
+    });
+    const approveRequest = makeRequest('consent_approve', 'Approve HR');
+    const rejectRequest = makeRequest('consent_reject', 'Reject HR');
+    const approvedRequest = { ...approveRequest, status: 'APPROVED' };
+    const rejectedRequest = { ...rejectRequest, status: 'REJECTED' };
+
+    vi.mocked(apiFetch)
+      .mockImplementationOnce(
+        async () => ({ consentRequests: [approveRequest, rejectRequest] }) as never,
+      )
+      .mockImplementationOnce(async () => ({ consentRequest: approvedRequest }) as never)
+      .mockImplementationOnce(
+        async () => ({ consentRequests: [approvedRequest, rejectRequest] }) as never,
+      )
+      .mockImplementationOnce(async () => ({ consentRequest: rejectedRequest }) as never)
+      .mockImplementationOnce(
+        async () => ({ consentRequests: [approvedRequest, rejectedRequest] }) as never,
+      );
+
+    const { getAllByRole, getByRole, findByText } = render(
+      <MemoryRouter>
+        <ConsentRequestsPage />
+      </MemoryRouter>,
+    );
+
+    await findByText('Approve HR (Test Organization)');
+    fireEvent.click(getAllByRole('button', { name: /approve access/i })[0]);
+    expect(await findByText('Consent request approved.')).toBeInTheDocument();
+    expect(apiFetch).toHaveBeenCalledWith('/api/consent/consent_approve/approve', {
+      method: 'POST',
+    });
+
+    fireEvent.click(getByRole('button', { name: 'Reject' }));
+    expect(await findByText('Consent request rejected.')).toBeInTheDocument();
+    expect(apiFetch).toHaveBeenCalledWith('/api/consent/consent_reject/reject', {
+      method: 'POST',
+    });
+  });
+
   it('UploadOfferPage associates validation messages with invalid form fields', async () => {
     const { getByRole, getByLabelText, findByText } = render(
       <MemoryRouter>
@@ -338,9 +395,39 @@ describe('OfferTrust UI & Accessibility Tests', () => {
     fireEvent.click(getByRole('button', { name: /submit for verification/i }));
 
     const companyField = getByLabelText(/company name/i);
+    const jobTitleField = getByLabelText(/job title/i);
+    const jobLocationField = getByLabelText(/job location/i);
+
     expect(await findByText(/company name is required/i)).toBeInTheDocument();
+    expect(await findByText(/job title is required/i)).toBeInTheDocument();
+    expect(await findByText(/job location is required/i)).toBeInTheDocument();
     expect(companyField).toHaveAttribute('aria-invalid', 'true');
     expect(companyField).toHaveAttribute('aria-describedby', 'offer-company-error');
+    expect(jobTitleField).toHaveAttribute('aria-invalid', 'true');
+    expect(jobTitleField).toHaveAttribute('aria-describedby', 'offer-title-error');
+    expect(jobLocationField).toHaveAttribute('aria-invalid', 'true');
+    expect(jobLocationField).toHaveAttribute('aria-describedby', 'offer-location-error');
+  });
+
+  it('AppShell shows navigation entries for the authenticated role', () => {
+    const renderShell = () => (
+      <MemoryRouter>
+        <AppShell title="Role-specific workspace">
+          <p>Workspace content</p>
+        </AppShell>
+      </MemoryRouter>
+    );
+    mockAuthState.profile.role = 'CANDIDATE';
+    const { getAllByRole, queryAllByRole, rerender } = render(renderShell());
+
+    expect(getAllByRole('link', { name: 'Upload Offer' })).not.toHaveLength(0);
+    expect(queryAllByRole('link', { name: 'Admin Governance' })).toHaveLength(0);
+
+    mockAuthState.profile.role = 'PLATFORM_ADMIN';
+    rerender(renderShell());
+
+    expect(getAllByRole('link', { name: 'Admin Governance' })).not.toHaveLength(0);
+    expect(queryAllByRole('link', { name: 'Upload Offer' })).toHaveLength(0);
   });
 
   it.each([

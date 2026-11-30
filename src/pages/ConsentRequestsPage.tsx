@@ -42,7 +42,7 @@ export function ConsentRequestsPage() {
       setMessage(
         action === 'revoke'
           ? 'Compensation access revoked immediately. Future queries are now blocked.'
-          : `Consent request ${action}d.`,
+          : `Consent request ${action === 'approve' ? 'approved' : 'rejected'}.`,
       );
       await loadConsent();
     } catch (err) {
