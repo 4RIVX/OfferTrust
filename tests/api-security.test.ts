@@ -25,6 +25,62 @@ async function startTestServer(app: ReturnType<typeof createApp>['app']) {
   };
 }
 
+describe('HTTP security headers', () => {
+  const createSecurityTestApp = (isProduction: boolean) => {
+    const storage = new InMemoryPrivateStorageAdapter();
+    return createApp({
+      config: {
+        ...loadServerConfig(),
+        nodeEnv: isProduction ? 'production' : 'development',
+        isProduction,
+      },
+      repository: new InMemoryRepository({ isDemo: false, storage }),
+      demoRepository: null,
+      storage,
+      disableRateLimit: true,
+    }).app;
+  };
+
+  it('sets the strict production content security policy and denies framing', async () => {
+    const { server, baseUrl } = await startTestServer(createSecurityTestApp(true));
+    try {
+      const response = await fetch(`${baseUrl}/api/health`);
+      const policy = response.headers.get('content-security-policy');
+
+      expect(response.status).toBe(200);
+      expect(policy).toContain("default-src 'self'");
+      expect(policy).toContain("script-src 'self' https://apis.google.com");
+      expect(policy).toContain("style-src 'self' 'unsafe-inline'");
+      expect(policy).toContain("img-src 'self' data: blob:");
+      expect(policy).toContain("font-src 'self' data:");
+      expect(policy).toContain(
+        "connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com",
+      );
+      expect(policy).toContain('frame-src https://accounts.google.com https://*.firebaseapp.com');
+      expect(policy).toContain("object-src 'none'");
+      expect(policy).toContain("base-uri 'self'");
+      expect(policy).toContain("form-action 'self'");
+      expect(policy).toContain("frame-ancestors 'none'");
+      expect(response.headers.get('x-frame-options')).toBe('DENY');
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it('keeps development serving and permits Vite HMR websocket connections', async () => {
+    const { server, baseUrl } = await startTestServer(createSecurityTestApp(false));
+    try {
+      const response = await fetch(`${baseUrl}/api/health`);
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get('content-security-policy')).toContain('ws: wss:');
+      expect(response.headers.get('x-frame-options')).toBe('DENY');
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+});
+
 describe('OfferTrust API Integration & Security Tests (Demo Sandbox & RBAC)', () => {
   let baseUrl = '';
   let server: ReturnType<ReturnType<typeof createApp>['app']['listen']>;

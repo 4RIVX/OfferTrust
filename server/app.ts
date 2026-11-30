@@ -95,8 +95,49 @@ export function createApp(options: CreateAppOptions = {}) {
 
   app.use(
     helmet({
-      contentSecurityPolicy: false,
-      frameguard: false,
+      contentSecurityPolicy: {
+        useDefaults: false,
+        directives: config.isProduction
+          ? {
+              defaultSrc: ["'self'"],
+              scriptSrc: ["'self'", 'https://apis.google.com'],
+              styleSrc: ["'self'", "'unsafe-inline'"],
+              imgSrc: ["'self'", 'data:', 'blob:'],
+              fontSrc: ["'self'", 'data:'],
+              connectSrc: [
+                "'self'",
+                'https://identitytoolkit.googleapis.com',
+                'https://securetoken.googleapis.com',
+                'https://www.googleapis.com',
+              ],
+              frameSrc: ['https://accounts.google.com', 'https://*.firebaseapp.com'],
+              objectSrc: ["'none'"],
+              baseUri: ["'self'"],
+              formAction: ["'self'"],
+              frameAncestors: ["'none'"],
+            }
+          : {
+              defaultSrc: ["'self'"],
+              scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'", 'https://apis.google.com'],
+              styleSrc: ["'self'", "'unsafe-inline'"],
+              imgSrc: ["'self'", 'data:', 'blob:'],
+              fontSrc: ["'self'", 'data:'],
+              connectSrc: [
+                "'self'",
+                'ws:',
+                'wss:',
+                'https://identitytoolkit.googleapis.com',
+                'https://securetoken.googleapis.com',
+                'https://www.googleapis.com',
+              ],
+              frameSrc: ['https://accounts.google.com', 'https://*.firebaseapp.com'],
+              objectSrc: ["'none'"],
+              baseUri: ["'self'"],
+              formAction: ["'self'"],
+              frameAncestors: ["'none'"],
+            },
+      },
+      frameguard: { action: 'deny' },
       crossOriginEmbedderPolicy: false,
     }),
   );
