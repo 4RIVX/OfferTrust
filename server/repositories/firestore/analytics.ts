@@ -1,7 +1,4 @@
 import type {
-  Appeal,
-  BlacklistRecord,
-  FraudReport,
   Investigation,
   Offer,
   Organization,
@@ -9,6 +6,19 @@ import type {
   VerificationRequest,
 } from '../../../src/shared/types.ts';
 import type { FirestoreRepositoryContext } from './context.ts';
+
+async function countQuery(query: FirebaseFirestore.Query): Promise<number> {
+  const result = await query.count().get();
+  return result.data().count;
+}
+
+async function countWithoutDemo(query: FirebaseFirestore.Query): Promise<number> {
+  const [total, demo] = await Promise.all([
+    countQuery(query),
+    countQuery(query.where('isDemo', '==', true)),
+  ]);
+  return total - demo;
+}
 
 export async function getAnalyticsInputs(context: FirestoreRepositoryContext): Promise<{
   organizations: Organization[];
@@ -19,11 +29,25 @@ export async function getAnalyticsInputs(context: FirestoreRepositoryContext): P
 }> {
   try {
     const [orgSnap, offerSnap, invSnap, vReqSnap, vEvtSnap] = await Promise.all([
-      context.col('organizations').get(),
-      context.col('offers').get(),
-      context.col('investigations').get(),
-      context.col('verificationRequests').get(),
-      context.col('verificationEvents').get(),
+      context.col('organizations').select('verificationStatus', 'isDemo').get(),
+      context
+        .col('offers')
+        .select(
+          'id',
+          'verificationStatus',
+          'duplicateFlag',
+          'similarityFlag',
+          'createdAt',
+          'updatedAt',
+          'isDemo',
+        )
+        .get(),
+      context.col('investigations').select('status', 'isDemo').get(),
+      context
+        .col('verificationRequests')
+        .select('offerId', 'createdAt', 'updatedAt', 'isDemo')
+        .get(),
+      context.col('verificationEvents').select('offerId', 'newStatus', 'createdAt', 'isDemo').get(),
     ]);
     return {
       organizations: orgSnap.docs
@@ -61,38 +85,33 @@ export async function getAdminOverviewStats(context: FirestoreRepositoryContext)
   pendingAppeals: number;
 }> {
   try {
-    const [userSnap, orgSnap, offerSnap, repSnap, blSnap, appSnap] = await Promise.all([
-      context.col('users').get(),
-      context.col('organizations').get(),
-      context.col('offers').get(),
-      context.col('fraudReports').get(),
-      context.col('blacklistRecords').get(),
-      context.col('appeals').get(),
+    const [
+      totalUsers,
+      totalOrganizations,
+      verifiedOrganizations,
+      totalOffers,
+      totalReports,
+      resolvedReports,
+      activeBlacklistRecords,
+      pendingAppeals,
+    ] = await Promise.all([
+      countWithoutDemo(context.col('users')),
+      countWithoutDemo(context.col('organizations')),
+      countWithoutDemo(context.col('organizations').where('verificationStatus', '==', 'VERIFIED')),
+      countWithoutDemo(context.col('offers')),
+      countWithoutDemo(context.col('fraudReports')),
+      countWithoutDemo(context.col('fraudReports').where('status', '==', 'RESOLVED')),
+      countWithoutDemo(context.col('blacklistRecords').where('status', '==', 'CONFIRMED')),
+      countWithoutDemo(context.col('appeals').where('status', 'in', ['SUBMITTED', 'UNDER_REVIEW'])),
     ]);
 
-    const users = userSnap.docs.filter((d) => !context.isDemoMarked(d.data()));
-    const orgs = orgSnap.docs
-      .map((d) => d.data() as Organization)
-      .filter((x) => !context.isDemoMarked(x));
-    const offers = offerSnap.docs.filter((d) => !context.isDemoMarked(d.data()));
-    const reports = repSnap.docs
-      .map((d) => d.data() as FraudReport)
-      .filter((x) => !context.isDemoMarked(x));
-    const blacklist = blSnap.docs
-      .map((d) => d.data() as BlacklistRecord)
-      .filter((x) => !context.isDemoMarked(x));
-    const appeals = appSnap.docs
-      .map((d) => d.data() as Appeal)
-      .filter((x) => !context.isDemoMarked(x));
-
     return {
-      totalUsers: users.length,
-      pendingOrgVerifications: orgs.filter((o) => o.verificationStatus !== 'VERIFIED').length,
-      totalOffers: offers.length,
-      openFraudReports: reports.filter((r) => r.status !== 'RESOLVED').length,
-      activeBlacklistRecords: blacklist.filter((b) => b.status === 'CONFIRMED').length,
-      pendingAppeals: appeals.filter((a) => a.status === 'SUBMITTED' || a.status === 'UNDER_REVIEW')
-        .length,
+      totalUsers,
+      pendingOrgVerifications: totalOrganizations - verifiedOrganizations,
+      totalOffers,
+      openFraudReports: totalReports - resolvedReports,
+      activeBlacklistRecords,
+      pendingAppeals,
     };
   } catch (err) {
     context.mapFirestoreError(err, 'getAdminOverviewStats');

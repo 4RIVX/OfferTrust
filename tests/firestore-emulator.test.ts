@@ -516,7 +516,7 @@ describe.skipIf(!EMULATOR_HOST)(
       });
 
       expect(await repo.getAnalyticsInputs()).toMatchObject({
-        organizations: [expect.objectContaining({ id: 'org_coverage' })],
+        organizations: [expect.objectContaining({ verificationStatus: 'PENDING' })],
         offers: [expect.objectContaining({ id: 'offer_coverage' })],
       });
       expect(await repo.getAdminOverviewStats()).toEqual({
@@ -526,6 +526,100 @@ describe.skipIf(!EMULATOR_HOST)(
         openFraudReports: 0,
         activeBlacklistRecords: 0,
         pendingAppeals: 1,
+      });
+    });
+
+    it('uses count aggregations and projects analytics inputs while excluding demo records', async () => {
+      const repo = new FirestoreRepository({ projectId, firestoreDatabaseId: '(default)' });
+      const createdAt = '2026-11-28T12:00:00.000Z';
+      const seed = async (collection: string, id: string, data: Record<string, unknown>) =>
+        testEnv.withSecurityRulesDisabled(async (ctx) => {
+          await setDoc(doc(ctx.firestore(), collection, id), data);
+        });
+
+      await Promise.all([
+        seed('users', 'live_user', { isDemo: false }),
+        seed('users', 'demo_user', { isDemo: true }),
+        seed('organizations', 'live_org', {
+          id: 'live_org',
+          name: 'Private Organization Name',
+          verificationStatus: 'PENDING',
+          isDemo: false,
+        }),
+        seed('organizations', 'demo_org', {
+          id: 'demo_org',
+          verificationStatus: 'PENDING',
+          isDemo: true,
+        }),
+        seed('offers', 'live_offer', {
+          id: 'live_offer',
+          candidateName: 'Private Candidate Name',
+          verificationStatus: 'PENDING',
+          duplicateFlag: true,
+          similarityFlag: false,
+          createdAt,
+          updatedAt: createdAt,
+          isDemo: false,
+        }),
+        seed('offers', 'demo_offer', { verificationStatus: 'PENDING', isDemo: true }),
+        seed('investigations', 'live_investigation', {
+          status: 'UNDER_INVESTIGATION',
+          isDemo: false,
+        }),
+        seed('investigations', 'demo_investigation', {
+          status: 'UNDER_INVESTIGATION',
+          isDemo: true,
+        }),
+        seed('verificationRequests', 'live_request', {
+          offerId: 'live_offer',
+          createdAt,
+          updatedAt: createdAt,
+          isDemo: false,
+        }),
+        seed('verificationRequests', 'demo_request', { offerId: 'demo_offer', isDemo: true }),
+        seed('verificationEvents', 'live_event', {
+          offerId: 'live_offer',
+          newStatus: 'PENDING',
+          createdAt,
+          isDemo: false,
+        }),
+        seed('verificationEvents', 'demo_event', { offerId: 'demo_offer', isDemo: true }),
+        seed('fraudReports', 'live_report', { status: 'UNDER_INVESTIGATION', isDemo: false }),
+        seed('fraudReports', 'demo_report', { status: 'UNDER_INVESTIGATION', isDemo: true }),
+        seed('blacklistRecords', 'live_blacklist', { status: 'CONFIRMED', isDemo: false }),
+        seed('blacklistRecords', 'demo_blacklist', { status: 'CONFIRMED', isDemo: true }),
+        seed('appeals', 'live_submitted_appeal', { status: 'SUBMITTED', isDemo: false }),
+        seed('appeals', 'live_review_appeal', { status: 'UNDER_REVIEW', isDemo: false }),
+        seed('appeals', 'demo_appeal', { status: 'SUBMITTED', isDemo: true }),
+      ]);
+
+      const inputs = await repo.getAnalyticsInputs();
+      expect(inputs.organizations).toEqual([{ verificationStatus: 'PENDING', isDemo: false }]);
+      expect(inputs.offers).toEqual([
+        {
+          id: 'live_offer',
+          verificationStatus: 'PENDING',
+          duplicateFlag: true,
+          similarityFlag: false,
+          createdAt,
+          updatedAt: createdAt,
+          isDemo: false,
+        },
+      ]);
+      expect(inputs.investigations).toEqual([{ status: 'UNDER_INVESTIGATION', isDemo: false }]);
+      expect(inputs.verificationRequests).toEqual([
+        { offerId: 'live_offer', createdAt, updatedAt: createdAt, isDemo: false },
+      ]);
+      expect(inputs.verificationEvents).toEqual([
+        { offerId: 'live_offer', newStatus: 'PENDING', createdAt, isDemo: false },
+      ]);
+      expect(await repo.getAdminOverviewStats()).toEqual({
+        totalUsers: 1,
+        pendingOrgVerifications: 1,
+        totalOffers: 1,
+        openFraudReports: 1,
+        activeBlacklistRecords: 1,
+        pendingAppeals: 2,
       });
     });
 
